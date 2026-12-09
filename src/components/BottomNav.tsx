@@ -23,7 +23,7 @@ const TABS: { id: NavTab; href: string; label: string; Icon: typeof HomeIcon }[]
 ];
 
 // Only Home is built in this prototype. Other tabs are buttons until they exist.
-const BUILT: NavTab[] = ["home"];
+const BUILT: NavTab[] = ["home", "explore"];
 
 /** Home, Explore, Money, Social in a pill, plus a floating + that opens the full action menu. */
 export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true }: BottomNavProps) {

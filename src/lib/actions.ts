@@ -1,3 +1,4 @@
+import { MOCK, type UsageCounts, type UserState } from "@/data/mock";
 import {
   BridgeIcon,
   CandlesIcon,
@@ -38,31 +39,46 @@ export type Action = {
   description: string;
   icon: IconComponent;
   group: "Move money" | "Trade" | "Earn" | "Tools";
+  /** Extra words people search for. */
+  keywords?: string[];
 };
 
 /** The single action system. The + menu and the shortcut row both read from here. */
 export const ACTIONS: Action[] = [
-  { id: "buy", label: "Buy", short: "Buy", description: "Card, bank or Apple Pay", icon: PlusIcon, group: "Move money" },
-  { id: "sell", label: "Sell", short: "Sell", description: "Cash out to bank or card, any token, any network", icon: CashIcon, group: "Move money" },
-  { id: "send", label: "Send", short: "Send", description: "To an address, contact or username", icon: SendIcon, group: "Move money" },
-  { id: "receive", label: "Receive", short: "Receive", description: "Show your address or QR code", icon: ReceiveIcon, group: "Move money" },
-  { id: "bridge", label: "Bridge", short: "Bridge", description: "Move tokens to another network", icon: BridgeIcon, group: "Move money" },
-  { id: "swap", label: "Swap", short: "Swap", description: "Trade one token for another", icon: SwapIcon, group: "Trade" },
-  { id: "perps", label: "Perps", short: "Perps", description: "Trade with leverage. You can lose more than you expect.", icon: CandlesIcon, group: "Trade" },
-  { id: "predict", label: "Predictions", short: "Predict", description: "Buy shares in real-world outcomes", icon: TargetIcon, group: "Trade" },
-  { id: "copy", label: "Copy a trader", short: "Copy", description: "Mirror another trader's moves", icon: CopyIcon, group: "Trade" },
-  { id: "money", label: "Add to Money account", short: "Money", description: "Earn on stablecoins you are not using", icon: SavingsIcon, group: "Earn" },
-  { id: "scan", label: "Scan QR", short: "Scan", description: "Pay, connect or add an address", icon: QrIcon, group: "Tools" },
-  { id: "batchSell", label: "Batch sell", short: "Batch", description: "Sell several small tokens at once", icon: LayersIcon, group: "Tools" },
-  { id: "import", label: "Import token or NFT", short: "Import", description: "Add something that is not showing", icon: DownloadIcon, group: "Tools" },
+  { id: "buy", label: "Buy", short: "Buy", description: "Card, bank or Apple Pay", icon: PlusIcon, group: "Move money", keywords: ["add funds", "deposit", "top up", "purchase", "card", "bank"] },
+  { id: "sell", label: "Sell", short: "Sell", description: "Cash out to bank or card, any token, any network", icon: CashIcon, group: "Move money", keywords: ["cash out", "withdraw", "off ramp", "bank", "card"] },
+  { id: "send", label: "Send", short: "Send", description: "To an address, contact or username", icon: SendIcon, group: "Move money", keywords: ["transfer", "pay"] },
+  { id: "receive", label: "Receive", short: "Receive", description: "Show your address or QR code", icon: ReceiveIcon, group: "Move money", keywords: ["deposit", "address", "qr", "get paid"] },
+  { id: "bridge", label: "Bridge", short: "Bridge", description: "Move tokens to another network", icon: BridgeIcon, group: "Move money", keywords: ["move", "network", "chain", "transfer"] },
+  { id: "swap", label: "Swap", short: "Swap", description: "Trade one token for another", icon: SwapIcon, group: "Trade", keywords: ["exchange", "convert", "trade"] },
+  { id: "perps", label: "Perps", short: "Perps", description: "Trade with leverage. You can lose more than you expect.", icon: CandlesIcon, group: "Trade", keywords: ["leverage", "futures", "long", "short", "margin"] },
+  { id: "predict", label: "Predictions", short: "Predict", description: "Buy shares in real-world outcomes", icon: TargetIcon, group: "Trade", keywords: ["markets", "odds", "outcomes", "bet"] },
+  { id: "copy", label: "Copy a trader", short: "Copy", description: "Mirror another trader's moves", icon: CopyIcon, group: "Trade", keywords: ["follow", "social", "mirror"] },
+  { id: "money", label: "Add to Money account", short: "Money", description: "Earn on stablecoins you are not using", icon: SavingsIcon, group: "Earn", keywords: ["earn", "yield", "interest", "save", "savings", "stablecoin"] },
+  { id: "scan", label: "Scan QR", short: "Scan", description: "Pay, connect or add an address", icon: QrIcon, group: "Tools", keywords: ["qr", "camera", "connect", "pay"] },
+  { id: "batchSell", label: "Batch sell", short: "Batch", description: "Sell several small tokens at once", icon: LayersIcon, group: "Tools", keywords: ["dust", "small balances", "clean up", "sell"] },
+  { id: "import", label: "Import token or NFT", short: "Import", description: "Add something that is not showing", icon: DownloadIcon, group: "Tools", keywords: ["add", "custom", "missing", "nft"] },
 ];
 
 export const ACTION_GROUPS: Action["group"][] = ["Move money", "Trade", "Earn", "Tools"];
 
 export const actionById = (id: ActionId) => ACTIONS.find((a) => a.id === id)!;
 
-export const DEFAULT_SHORTCUTS: Record<"new" | "holder" | "trader", ActionId[]> = {
+/** The 4 most used actions, highest first. Ties keep the order of ACTIONS. */
+export function topByUsage(usage: UsageCounts, n = 4): ActionId[] {
+  return ACTIONS.map((a) => a.id)
+    .filter((id) => (usage[id] ?? 0) > 0)
+    .sort((a, b) => (usage[b] ?? 0) - (usage[a] ?? 0))
+    .slice(0, n);
+}
+
+/**
+ * Default shortcut rows from SPEC.md. New and Holder get a fixed set.
+ * Trader's comes from the usage counter in mock data (past sessions),
+ * worked out once at session start, so shortcuts never move mid-session.
+ */
+export const DEFAULT_SHORTCUTS: Record<UserState, ActionId[]> = {
   new: ["buy", "swap", "send", "receive"],
   holder: ["buy", "swap", "send", "receive"],
-  trader: ["perps", "predict", "swap", "send"],
+  trader: topByUsage(MOCK.trader.usage),
 };

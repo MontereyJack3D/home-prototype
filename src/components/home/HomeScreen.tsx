@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { useAppStore } from "@/lib/store";
-import { usePortfolio } from "@/lib/balanceService";
-import { formatUsd } from "@/lib/format";
-import type { Suggestion } from "@/data/mock";
+import { usePortfolio, useFreshness, type Portfolio } from "@/lib/balanceService";
+import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
+import type { Perp, Suggestion } from "@/data/mock";
 import { Header } from "@/components/Header";
 import { BalanceBlock, HIDDEN } from "@/components/BalanceBlock";
 import { SystemBanner } from "@/components/SystemBanner";
@@ -15,140 +16,460 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { PositionCard } from "@/components/PositionCard";
 import { TokenRow } from "@/components/TokenRow";
 import { SuggestionCard } from "@/components/SuggestionCard";
+import { AllocationBar } from "@/components/AllocationBar";
 import { BottomNav } from "@/components/BottomNav";
-import { CheckIcon } from "@/components/icons";
+import { BottomSheet } from "@/components/BottomSheet";
+import { PullToRefresh } from "@/components/PullToRefresh";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  ReceiveIcon,
+  SavingsIcon,
+  StarIcon,
+  SwapIcon,
+  TargetIcon,
+  type IconComponent,
+} from "@/components/icons";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 
+/**
+ * Home renders from userState. Every state shares the header, balance and nav;
+ * what sits between them is chosen per state. Switching state is instant because
+ * the balance service has every state cached after the first load.
+ */
 export function HomeScreen() {
-  const router = useRouter();
-  const { data, loading, refreshing } = usePortfolio();
+  const userState = useAppStore((s) => s.userState);
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
-  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
-  const pendingTx = useAppStore((s) => s.pendingTx);
-  const isMuted = useAppStore((s) => s.isSuggestionMuted);
-  const dismissSuggestion = useAppStore((s) => s.dismissSuggestion);
-  useAppStore((s) => s.dismissedSuggestions); // re-render when a suggestion is muted
+  const { data, loading, refreshing, refresh } = usePortfolio();
+  const updatedLabel = useFreshness(data?.loadedAt);
 
-  const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
-
-  // One suggestion at a time; safety always ranks first.
-  const suggestion: Suggestion | undefined = data?.suggestions
-    .filter((s) => s.kind === "safety" || !isMuted(s.type))
-    .sort((a, b) => Number(b.kind === "safety") - Number(a.kind === "safety"))[0];
-
-  const markPrice = (asset: string) => data?.watchlist.find((w) => w.ticker === asset)?.priceUsd;
-  const hasPositions = !!data && (data.predictions.length > 0 || !!data.perps?.positions.length);
+  const balance = (
+    <BalanceBlock
+      totalUsd={loading || !data ? null : data.totals.totalUsd}
+      changeUsd={data?.stated.todayChangeUsd}
+      changePct={data?.stated.todayChangePct}
+      updatedLabel={updatedLabel}
+      privacy={privacy}
+      onTogglePrivacy={togglePrivacy}
+      refreshing={refreshing}
+      showChange={userState !== "new" && !data?.firstMoveAt}
+      extra={
+        data && userState === "trader" ? (
+          <p className="mt-0.5 text-sm text-secondary">
+            Open P&amp;L{" "}
+            <span className={privacy ? "text-muted" : pnlColor(data.totals.openPnlUsd)}>
+              {privacy ? HIDDEN : formatSignedUsd(data.totals.openPnlUsd)}
+            </span>
+          </p>
+        ) : undefined
+      }
+    />
+  );
 
   return (
     <div className="flex min-h-full flex-col">
       <Header accountName={data?.accountName ?? null} unreadNotifications={data?.unreadNotifications} />
 
-      <main className="flex flex-1 flex-col gap-6 px-4 pb-6">
-        <div className="flex flex-col gap-3 pt-2">
-          {data?.incident && <SystemBanner variant={data.incident.severity} message={data.incident.message} />}
-          <div className="pt-2">
-            <BalanceBlock
-              totalUsd={loading || !data ? null : data.totals.totalUsd}
-              changeUsd={data?.stated.todayChangeUsd}
-              changePct={data?.stated.todayChangePct}
-              privacy={privacy}
-              onTogglePrivacy={togglePrivacy}
-              refreshing={refreshing}
-            />
-          </div>
-          {pendingTx && (
-            <div>
-              <PendingPill label={pendingTx.label} status={pendingTx.status} />
-            </div>
+      <PullToRefresh onRefresh={refresh} refreshing={refreshing}>
+        <main className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-6">
+          {loading || !data ? (
+            <LoadingHome balance={balance} />
+          ) : userState === "new" ? (
+            <NewHome data={data} balance={balance} />
+          ) : userState === "holder" ? (
+            <HolderHome data={data} balance={balance} />
+          ) : (
+            <TraderHome data={data} balance={balance} />
           )}
-        </div>
+        </main>
+      </PullToRefresh>
 
-        <ShortcutRow actions={shortcuts} />
-
-        {loading || !data ? (
-          <section aria-busy="true" className="space-y-2">
-            <SkeletonRow />
-            <SkeletonRow />
-            <SkeletonRow />
-          </section>
-        ) : (
-          <>
-            {data.checklist && (
-              <section aria-labelledby="setup-h">
-                <SectionHeader id="setup-h" title="Get set up" />
-                <ul className="rounded-card border border-border bg-surface px-4 py-2">
-                  {data.checklist.map((c) => (
-                    <li key={c.id} className="flex min-h-[44px] items-center gap-3">
-                      <span
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border ${
-                          c.done ? "border-gain bg-gain/15 text-gain" : "border-border"
-                        }`}
-                      >
-                        {c.done && <CheckIcon size={14} strokeWidth={2.25} />}
-                      </span>
-                      <span className={c.done ? "text-muted line-through" : ""}>
-                        {c.label}
-                        {c.done && <span className="sr-only"> (done)</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {hasPositions && (
-              <section aria-labelledby="positions-h" className="space-y-2">
-                <SectionHeader
-                  id="positions-h"
-                  title="Positions"
-                  value={money(data.totals.predictionsUsd + data.totals.perpsUsd)}
-                />
-                {data.perps?.positions.map((p) => (
-                  <PositionCard
-                    key={p.id}
-                    variant="perp"
-                    position={p}
-                    markPrice={markPrice(p.asset)}
-                    privacy={privacy}
-                  />
-                ))}
-                {data.predictions.map((p) => (
-                  <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} />
-                ))}
-              </section>
-            )}
-
-            {data.tokens.length > 0 && (
-              <section aria-labelledby="tokens-h">
-                <SectionHeader id="tokens-h" title="Tokens" value={money(data.totals.tokensUsd)} />
-                <div className="-mx-2">
-                  {data.tokens.map((t) => (
-                    <TokenRow key={t.symbol} token={t} href={`/token/${t.symbol}`} privacy={privacy} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {suggestion && (
-              <SuggestionCard
-                suggestion={suggestion}
-                onReview={() => router.push("/actions", { scroll: false })}
-                onNotNow={() => dismissSuggestion(suggestion.type)}
-              />
-            )}
-          </>
-        )}
-
-        <Link
-          href="/home"
-          className="flex min-h-[44px] items-center justify-center text-sm font-medium text-accent"
-        >
-          Find more in Explore
-        </Link>
-      </main>
-
+      <div className="flex-1" />
       <BottomNav />
     </div>
+  );
+}
+
+// ---------- Shared ----------
+
+type HomeProps = { data: Portfolio; balance: ReactNode };
+
+function LoadingHome({ balance }: { balance: ReactNode }) {
+  return (
+    <>
+      <div className="pt-2">{balance}</div>
+      <section aria-busy="true" aria-label="Loading" className="space-y-2">
+        <SkeletonRow />
+        <SkeletonRow />
+        <SkeletonRow />
+      </section>
+    </>
+  );
+}
+
+function Pending() {
+  const pendingTx = useAppStore((s) => s.pendingTx);
+  if (!pendingTx) return null;
+  return (
+    <div className="-mt-3">
+      <PendingPill label={pendingTx.label} status={pendingTx.status} />
+    </div>
+  );
+}
+
+function ExploreLink({ label }: { label: string }) {
+  return (
+    <Link
+      href="/explore"
+      className="flex min-h-[44px] items-center justify-center gap-1 rounded-card text-sm font-medium text-accent hover:underline"
+    >
+      {label}
+      <ChevronRightIcon size={16} />
+    </Link>
+  );
+}
+
+// ---------- New ----------
+
+const FIRST_MOVES: { href: string; title: string; body: string; Icon: IconComponent }[] = [
+  {
+    href: "/onboarding/save",
+    title: "Save",
+    body: "Hold digital dollars and earn on them",
+    Icon: SavingsIcon,
+  },
+  {
+    href: "/onboarding/trade",
+    title: "Trade",
+    body: "Buy and swap tokens like ETH",
+    Icon: SwapIcon,
+  },
+  {
+    href: "/onboarding/predict",
+    title: "Predict",
+    body: "Buy shares in real-world outcomes",
+    Icon: TargetIcon,
+  },
+];
+
+function NewHome({ data, balance }: HomeProps) {
+  const checklist = data.checklist ?? [];
+  const done = checklist.filter((c) => c.done).length;
+  const pct = checklist.length ? Math.round((done / checklist.length) * 100) : 0;
+
+  return (
+    <>
+      <div className="pt-2">{balance}</div>
+
+      <section aria-labelledby="ready-h" className="rounded-card border border-border bg-surface p-4">
+        <h2 id="ready-h" className="font-display text-xl font-semibold">
+          Your wallet is ready
+        </h2>
+        <p className="mt-1 text-sm text-secondary">
+          Add money with a card or bank, or move crypto in from another wallet.
+        </p>
+        <div className="mt-4 flex flex-col gap-2">
+          <Link
+            href="/actions"
+            scroll={false}
+            className="flex min-h-[48px] items-center justify-center rounded-pill bg-accent px-4 font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Add funds
+          </Link>
+          <Link
+            href="/actions"
+            scroll={false}
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-pill border border-border px-4 font-medium hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <ReceiveIcon size={18} />
+            Receive from another wallet
+          </Link>
+        </div>
+      </section>
+
+      <section aria-labelledby="setup-h">
+        <div className="flex min-h-[44px] items-center justify-between">
+          <h2 id="setup-h" className="font-display text-lg font-semibold">
+            Get set up
+          </h2>
+          <span className="text-sm text-muted">
+            {done} of {checklist.length} done
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Setup progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          className="h-1.5 overflow-hidden rounded-full bg-raised"
+        >
+          <div className="h-full rounded-full bg-gain transition-[width]" style={{ width: `${pct}%` }} />
+        </div>
+        <ul className="mt-3 rounded-card border border-border bg-surface px-4 py-1">
+          {checklist.map((c) => (
+            <li key={c.id} className="flex min-h-[48px] items-center gap-3">
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                  c.done ? "border-gain bg-gain/15 text-gain" : "border-border"
+                }`}
+              >
+                {c.done && <CheckIcon size={14} strokeWidth={2.25} />}
+              </span>
+              <span className={c.done ? "text-muted line-through" : ""}>
+                {c.label}
+                <span className="sr-only">{c.done ? " (done)" : " (to do)"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="first-h">
+        <SectionHeader id="first-h" title="What do you want to do first?" />
+        <ul className="grid gap-2">
+          {FIRST_MOVES.map(({ href, title, body, Icon }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="flex min-h-[64px] items-center gap-3 rounded-card border border-border bg-surface p-4 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-accent">
+                  <Icon size={18} />
+                </span>
+                <span className="flex-1">
+                  <span className="block font-medium">{title}</span>
+                  <span className="block text-sm text-muted">{body}</span>
+                </span>
+                <ChevronRightIcon size={16} className="text-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+// ---------- Holder ----------
+
+function HolderHome({ data, balance }: HomeProps) {
+  const router = useRouter();
+  const privacy = useAppStore((s) => s.privacyMode);
+  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
+  const recordUse = useAppStore((s) => s.recordUse);
+  const suggestion = useTopSuggestion(data);
+  const dismissSuggestion = useAppStore((s) => s.dismissSuggestion);
+  const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
+
+  return (
+    <>
+      <div className="pt-2">{balance}</div>
+      <Pending />
+
+      <ShortcutRow actions={shortcuts} onSelect={recordUse} caption="Your 4 shortcuts · everything else is in +" />
+
+      {/* Only worth a bar when the money is split. A first purchase is one slice. */}
+      {data.totals.predictionsUsd > 0 && data.totals.tokensUsd > 0 && (
+        <AllocationBar
+          privacy={privacy}
+          slices={[
+            { label: "Predictions", valueUsd: data.totals.predictionsUsd, color: "var(--color-accent)" },
+            { label: "Tokens", valueUsd: data.totals.tokensUsd, color: "var(--color-gain)" },
+          ]}
+        />
+      )}
+
+      {data.predictions.length > 0 && (
+        <section aria-labelledby="pred-h" className="space-y-2">
+          <SectionHeader id="pred-h" title="Predictions" value={money(data.totals.predictionsUsd)} />
+          {data.predictions.map((p) => (
+            <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} />
+          ))}
+        </section>
+      )}
+
+      {data.tokens.length > 0 && (
+        <section aria-labelledby="tokens-h">
+          <SectionHeader id="tokens-h" title="Tokens" value={money(data.totals.tokensUsd)} />
+          <div className="-mx-2">
+            {data.tokens.map((t) => (
+              <TokenRow key={t.symbol} token={t} href={`/token/${t.symbol}`} privacy={privacy} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Just finished onboarding: confirm setup is complete, once, in one line. */}
+      {data.checklist?.every((c) => c.done) && (
+        <p className="flex min-h-[44px] items-center gap-2 rounded-card border border-gain/30 bg-gain/10 px-4 text-sm">
+          <CheckIcon size={16} strokeWidth={2.25} className="text-gain" />
+          Setup complete · {data.checklist.length} of {data.checklist.length} done
+        </p>
+      )}
+
+      {suggestion && (
+        <SuggestionCard
+          suggestion={suggestion}
+          onReview={() => router.push("/actions", { scroll: false })}
+          onNotNow={() => dismissSuggestion(suggestion.type)}
+        />
+      )}
+
+      <ExploreLink label="Find markets, perps and earn in Explore" />
+    </>
+  );
+}
+
+/** One suggestion at a time; safety always ranks first; muted types are skipped. */
+function useTopSuggestion(data: Portfolio): Suggestion | undefined {
+  const isMuted = useAppStore((s) => s.isSuggestionMuted);
+  useAppStore((s) => s.dismissedSuggestions); // re-render when one is muted
+  return data.suggestions
+    .filter((s) => s.kind === "safety" || !isMuted(s.type))
+    .sort((a, b) => Number(b.kind === "safety") - Number(a.kind === "safety"))[0];
+}
+
+// ---------- Trader ----------
+
+function TraderHome({ data, balance }: HomeProps) {
+  const privacy = useAppStore((s) => s.privacyMode);
+  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
+  const recordUse = useAppStore((s) => s.recordUse);
+  const [marginFor, setMarginFor] = useState<Perp | null>(null);
+  const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
+  const markPrice = (asset: string) => data.watchlist.find((w) => w.ticker === asset)?.priceUsd;
+  const positionsUsd = data.totals.perpsUsd + data.totals.predictionsUsd;
+
+  return (
+    <>
+      {data.incident && <SystemBanner variant={data.incident.severity} message={data.incident.message} />}
+      <div className="pt-2">{balance}</div>
+      <Pending />
+
+      <ShortcutRow actions={shortcuts} onSelect={recordUse} caption="Picked for how you trade · change them in +" />
+
+      <section aria-labelledby="open-h" className="space-y-2">
+        <SectionHeader id="open-h" title="Open positions" value={money(positionsUsd)} />
+        {data.perps?.positions.map((p) => (
+          <PositionCard
+            key={p.id}
+            variant="perp"
+            position={p}
+            markPrice={markPrice(p.asset)}
+            privacy={privacy}
+            action={p.nearLiquidation ? { label: "Add margin", onClick: () => setMarginFor(p) } : undefined}
+          />
+        ))}
+        {data.predictions.map((p) => (
+          <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} />
+        ))}
+      </section>
+
+      <section aria-labelledby="tokens-h">
+        <SectionHeader id="tokens-h" title="Tokens" value={money(data.totals.tokensUsd)} />
+        <div className="-mx-2">
+          {data.tokens.map((t) => (
+            <TokenRow key={t.symbol} token={t} href={`/token/${t.symbol}`} privacy={privacy} />
+          ))}
+        </div>
+      </section>
+
+      {data.watchlist.length > 0 && (
+        <section aria-labelledby="watch-h">
+          <div className="flex min-h-[44px] items-center gap-2">
+            <StarIcon size={16} className="fill-warning text-warning" />
+            <h2 id="watch-h" className="font-display text-lg font-semibold">
+              Watchlist
+            </h2>
+          </div>
+          <ul className="divide-y divide-border rounded-card border border-border bg-surface px-4">
+            {data.watchlist.map((w) => (
+              <li key={w.ticker} className="flex min-h-[52px] items-center justify-between">
+                <span className="font-medium">{w.ticker}</span>
+                <span className="text-right">
+                  <span className="block font-display">{formatPrice(w.priceUsd)}</span>
+                  <span className={`block text-xs ${pnlColor(w.changePct)}`}>
+                    {w.changePct > 0 ? "+" : ""}
+                    {w.changePct.toFixed(2)}% today
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <AddMarginSheet
+        position={marginFor}
+        availableUsd={data.tokens.find((t) => t.symbol === "usdc")?.valueUsd ?? 0}
+        onClose={() => setMarginFor(null)}
+      />
+    </>
+  );
+}
+
+const MARGIN_STEPS = [50, 100, 250];
+
+function AddMarginSheet({
+  position,
+  availableUsd,
+  onClose,
+}: {
+  position: Perp | null;
+  availableUsd: number;
+  onClose: () => void;
+}) {
+  const [amount, setAmount] = useState(100);
+  return (
+    <BottomSheet
+      open={!!position}
+      onClose={onClose}
+      title={position ? `Add margin to ${position.asset} ${position.side.toLowerCase()}` : "Add margin"}
+      inPhoneFrame
+    >
+      {position && (
+        <div className="space-y-4">
+          <p className="text-sm text-secondary">
+            Adding margin moves your liquidation price further from the current price, so the
+            position is less likely to close on its own.
+          </p>
+          <div className="rounded-card border border-border bg-raised p-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted">Liquidation price now</span>
+              <span className="text-warning">{formatPrice(position.liqPrice)}</span>
+            </div>
+            <div className="mt-1 flex justify-between">
+              <span className="text-muted">Available USDC</span>
+              <span>{formatUsd(availableUsd)}</span>
+            </div>
+          </div>
+          <div role="radiogroup" aria-label="Amount" className="grid grid-cols-3 gap-2">
+            {MARGIN_STEPS.map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={amount === v}
+                onClick={() => setAmount(v)}
+                className={`min-h-[44px] rounded-pill border text-sm font-medium ${
+                  amount === v ? "border-accent bg-accent/10 text-fg" : "border-border text-secondary hover:bg-raised"
+                }`}
+              >
+                {formatUsd(v).replace(".00", "")}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[48px] w-full rounded-pill bg-accent font-semibold text-bg hover:brightness-110"
+          >
+            Review adding {formatUsd(amount).replace(".00", "")}
+          </button>
+        </div>
+      )}
+    </BottomSheet>
   );
 }

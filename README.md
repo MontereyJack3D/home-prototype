@@ -28,9 +28,10 @@ npm run lint
 
 | Route | What it is |
 | --- | --- |
-| `/home` | The redesigned Home |
+| `/home` | The redesigned Home. Layout changes with the user state (New, Holder, Trader). Pull down to refresh, tap the balance to hide amounts |
+| `/explore` | Placeholder. Markets, perps and earn live here, not on Home |
 | `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
-| `/token/[symbol]` | Token drawer content (any token in the mock data) |
+| `/token/[symbol]` | Token drawer: total, spendable anywhere, by-network split and a mocked cross-network Send flow. Opens as a sheet from a token row on Home; a direct load shows it as a page |
 | `/onboarding/save` | First-run flow: save |
 | `/onboarding/trade` | First-run flow: trade |
 | `/onboarding/predict` | First-run flow: predict |
@@ -49,4 +50,5 @@ npm run lint
 - `src/data/mock.ts`: typed mock data for New, Holder and Trader.
 - `src/lib/balanceService.ts`: fake balance service. Every screen reads money from `usePortfolio()`, which derives totals from line items and simulates a 600ms load (skeletons show meanwhile, never $0).
 - `src/lib/format.ts`: number formatting.
+- `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, bridge the rest) and the one all-in, worst-case fee.
 - `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.

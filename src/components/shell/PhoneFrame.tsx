@@ -20,7 +20,7 @@ export function PhoneFrame({
         className="relative h-dvh w-full overflow-hidden bg-bg sm:h-[min(844px,calc(100dvh-64px))] sm:w-[390px] sm:rounded-[48px] sm:border sm:border-border sm:shadow-[0_0_0_10px_#0b0c0f,0_30px_80px_rgba(0,0,0,0.6)]"
         data-phone-frame
       >
-        <div className="no-scrollbar absolute inset-0 overflow-y-auto overscroll-contain">
+        <div data-scroll className="no-scrollbar absolute inset-0 overflow-y-auto overscroll-contain">
           {children}
         </div>
         {sheet}

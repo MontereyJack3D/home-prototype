@@ -14,6 +14,7 @@ import { TokenRow } from "@/components/TokenRow";
 import { SuggestionCard } from "@/components/SuggestionCard";
 import { BottomNav } from "@/components/BottomNav";
 import { BottomSheet } from "@/components/BottomSheet";
+import { AllocationBar } from "@/components/AllocationBar";
 import { ActionMenu } from "@/components/actions/ActionMenu";
 import { DEFAULT_SHORTCUTS } from "@/lib/actions";
 
@@ -53,6 +54,7 @@ const SECTIONS = [
   "SystemBanner",
   "PendingPill",
   "ShortcutRow",
+  "AllocationBar",
   "SectionHeader",
   "PositionCard",
   "TokenRow",
@@ -119,8 +121,20 @@ export function Gallery() {
           <Specimen label="Gain today (Trader)" pad>
             <BalanceBlock totalUsd={4812.4} changeUsd={126.3} changePct={2.7} />
           </Specimen>
-          <Specimen label="Empty wallet (New)" pad>
-            <BalanceBlock totalUsd={0} />
+          <Specimen label="Empty wallet (New, no change line)" pad>
+            <BalanceBlock totalUsd={0} showChange={false} updatedLabel="Updated just now" />
+          </Specimen>
+          <Specimen label="With open P&L (Trader)" pad>
+            <BalanceBlock
+              totalUsd={4812.4}
+              changeUsd={126.3}
+              changePct={2.7}
+              extra={
+                <p className="mt-0.5 text-sm text-secondary">
+                  Open P&amp;L <span className="text-gain">+$88.40</span>
+                </p>
+              }
+            />
           </Specimen>
           <Specimen label="Privacy mode" pad>
             <BalanceBlock totalUsd={133.94} changeUsd={-0.1} changePct={-0.07} privacy />
@@ -175,6 +189,38 @@ export function Gallery() {
           <Specimen label="User pinned" pad>
             <ShortcutRow actions={["send", "receive", "sell", "scan"]} />
           </Specimen>
+          <Specimen label="With caption" pad>
+            <ShortcutRow actions={DEFAULT_SHORTCUTS.holder} caption="Your 4 shortcuts · everything else is in +" />
+          </Specimen>
+        </Section>
+
+        <Section name="AllocationBar" note="Where the money is. Shares are whole numbers that always add up to 100.">
+          <Specimen label="Holder" pad>
+            <AllocationBar
+              slices={[
+                { label: "Predictions", valueUsd: 111.5, color: "var(--color-accent)" },
+                { label: "Tokens", valueUsd: 22.44, color: "var(--color-gain)" },
+              ]}
+            />
+          </Specimen>
+          <Specimen label="Three slices" pad>
+            <AllocationBar
+              slices={[
+                { label: "Perps", valueUsd: 3500, color: "var(--color-warning)" },
+                { label: "Tokens", valueUsd: 1012.4, color: "var(--color-gain)" },
+                { label: "Predictions", valueUsd: 300, color: "var(--color-accent)" },
+              ]}
+            />
+          </Specimen>
+          <Specimen label="Privacy mode" pad>
+            <AllocationBar
+              privacy
+              slices={[
+                { label: "Predictions", valueUsd: 111.5, color: "var(--color-accent)" },
+                { label: "Tokens", valueUsd: 22.44, color: "var(--color-gain)" },
+              ]}
+            />
+          </Specimen>
         </Section>
 
         <Section name="SectionHeader" note="Title with an optional subtotal or link.">
@@ -204,6 +250,9 @@ export function Gallery() {
           </Specimen>
           <Specimen label="Perp · warning, with mark price" pad>
             <PositionCard variant="perp" position={eth} markPrice={1438.35} />
+          </Specimen>
+          <Specimen label="Perp · warning, with Add margin" pad>
+            <PositionCard variant="perp" position={eth} markPrice={1438.35} action={{ label: "Add margin", onClick: () => {} }} />
           </Specimen>
           <Specimen label="Perp · warning, no mark price" pad>
             <PositionCard variant="perp" position={eth} />

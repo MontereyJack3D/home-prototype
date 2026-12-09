@@ -5,7 +5,7 @@ import { RouteSheet } from "@/components/shell/RouteSheet";
 export default function ActionsSheet() {
   return (
     <RouteSheet title="All actions">
-      <ActionMenu />
+      <ActionMenu inSheet />
     </RouteSheet>
   );
 }

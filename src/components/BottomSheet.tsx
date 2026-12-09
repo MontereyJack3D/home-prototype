@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { CloseIcon } from "@/components/icons";
 
@@ -10,6 +11,11 @@ export type BottomSheetProps = {
   children: ReactNode;
   /** Max height as a share of the container. */
   maxHeight?: string;
+  /**
+   * Render into the phone frame instead of in place. Use when the sheet is opened
+   * from inside scrolling content, so it covers the screen rather than scrolling away.
+   */
+  inPhoneFrame?: boolean;
 };
 
 const CLOSE_DISTANCE = 120; // px dragged down
@@ -23,7 +29,14 @@ const FOCUSABLE =
  * Positions against its nearest positioned ancestor (the phone frame), not the window.
  * Focus moves into the sheet on open and returns to the opener on close.
  */
-export function BottomSheet({ open, onClose, title, children, maxHeight = "88%" }: BottomSheetProps) {
+export function BottomSheet({
+  open,
+  onClose,
+  title,
+  children,
+  maxHeight = "88%",
+  inPhoneFrame = false,
+}: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const drag = useRef<{ startY: number; startT: number; moved: number } | null>(null);
@@ -36,6 +49,24 @@ export function BottomSheet({ open, onClose, title, children, maxHeight = "88%" 
     closing.current = true;
     onClose();
   };
+
+  // Escape closes even if focus has fallen out of the sheet (e.g. the focused button was removed).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (panelRef.current?.contains(document.activeElement)) return; // handled by onKeyDown
+      if (closing.current) return;
+      closing.current = true;
+      onCloseRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   // Focus in on open, back to the opener on close.
   useEffect(() => {
@@ -95,7 +126,9 @@ export function BottomSheet({ open, onClose, title, children, maxHeight = "88%" 
     setTimeout(() => (drag.current = null), 0);
   };
 
-  return (
+  const target = inPhoneFrame ? document.querySelector("[data-phone-frame]") : null;
+
+  const sheet = (
     <div className="absolute inset-0 z-50 flex flex-col justify-end">
       <div
         aria-hidden
@@ -154,4 +187,6 @@ export function BottomSheet({ open, onClose, title, children, maxHeight = "88%" 
       </div>
     </div>
   );
+
+  return target ? createPortal(sheet, target) : sheet;
 }

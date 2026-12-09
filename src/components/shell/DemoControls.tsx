@@ -17,6 +17,8 @@ export function DemoControls() {
   const setUserState = useAppStore((s) => s.setUserState);
   const showBefore = useAppStore((s) => s.showBefore);
   const setShowBefore = useAppStore((s) => s.setShowBefore);
+  const resetDemo = useAppStore((s) => s.resetDemo);
+  const firstMove = useAppStore((s) => s.firstMove);
 
   return (
     <aside
@@ -46,7 +48,9 @@ export function DemoControls() {
                 }`}
               >
                 <span className="font-medium">{s.label}</span>
-                <span className="text-sm text-muted">{s.hint}</span>
+                <span className="text-sm text-muted">
+                  {s.id === "holder" && firstMove && active ? "Just finished onboarding" : s.hint}
+                </span>
               </button>
             );
           })}
@@ -73,6 +77,17 @@ export function DemoControls() {
             className="relative h-7 w-12 rounded-full bg-border transition-colors after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-fg after:transition-transform peer-checked:bg-accent peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-accent"
           />
         </label>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-sm font-medium text-secondary">Reset</h3>
+        <button
+          type="button"
+          onClick={resetDemo}
+          className="min-h-[44px] rounded-card border border-border px-4 text-left text-sm hover:bg-raised"
+        >
+          Reset pins, usage and muted suggestions
+        </button>
       </section>
 
       <p className="mt-auto text-xs leading-relaxed text-muted">

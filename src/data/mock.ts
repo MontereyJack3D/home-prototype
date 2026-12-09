@@ -6,7 +6,12 @@
  * which derives every total from these line items so they always match.
  */
 
+import type { ActionId } from "@/lib/actions";
+
 export type UserState = "new" | "holder" | "trader";
+
+/** How many times each action was used in past sessions. Drives Trader defaults and least-used replacement. */
+export type UsageCounts = Partial<Record<ActionId, number>>;
 
 // ---------- Types ----------
 
@@ -67,6 +72,10 @@ export type PendingTx = {
   id: string;
   label: string;
   status: "pending" | "confirmed";
+  /** How long until it confirms. Defaults to 10s. */
+  resolveAfterMs?: number;
+  /** Start the countdown only once Home is on screen, so the pill is seen there. */
+  startOnHome?: boolean;
 };
 
 export type Suggestion = {
@@ -110,6 +119,7 @@ export type MockAccount = {
   suggestions: Suggestion[];
   incident: Incident | null;
   checklist: ChecklistItem[] | null;
+  usage: UsageCounts;
 };
 
 // ---------- Data ----------
@@ -163,6 +173,7 @@ const holder: MockAccount = {
   ],
   incident: null,
   checklist: null,
+  usage: { buy: 6, predict: 9, swap: 4, send: 3, receive: 1 },
 };
 
 const trader: MockAccount = {
@@ -245,6 +256,8 @@ const trader: MockAccount = {
     message: "Perps deposits delayed on Network A. Your funds are safe. Open positions are not affected.",
   },
   checklist: null,
+  // Top 4 become the Trader shortcut row: Perps, Predict, Swap, Send.
+  usage: { perps: 42, predict: 18, swap: 15, send: 9, bridge: 4, receive: 3, buy: 2, copy: 1 },
 };
 
 const fresh: MockAccount = {
@@ -263,6 +276,7 @@ const fresh: MockAccount = {
     { id: "fund", label: "Add funds", done: false },
     { id: "first-move", label: "Make your first move", done: false },
   ],
+  usage: {},
 };
 
 export const MOCK: Record<UserState, MockAccount> = {
@@ -272,6 +286,7 @@ export const MOCK: Record<UserState, MockAccount> = {
 };
 
 /** Every token symbol that has a /token/[symbol] page, across all states. */
+// Plus "musd": the token a New user's Save first move produces.
 export const ALL_TOKEN_SYMBOLS = Array.from(
-  new Set(Object.values(MOCK).flatMap((a) => a.tokens.map((t) => t.symbol))),
+  new Set([...Object.values(MOCK).flatMap((a) => a.tokens.map((t) => t.symbol)), "musd"]),
 );

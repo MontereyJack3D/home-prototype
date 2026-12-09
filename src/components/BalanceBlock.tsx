@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { EyeIcon, EyeOffIcon, SpinnerIcon } from "@/components/icons";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatChange, formatUsd, pnlColor } from "@/lib/format";
@@ -17,6 +18,10 @@ export type BalanceBlockProps = {
   onTogglePrivacy?: () => void;
   /** Data is on screen and a refresh is running. */
   refreshing?: boolean;
+  /** Hide the "today" line, e.g. for an empty first-session wallet. */
+  showChange?: boolean;
+  /** Extra line under today's change, e.g. open P&L. */
+  extra?: ReactNode;
 };
 
 /** Large total, today's change, freshness line. Tap the total to hide amounts. */
@@ -28,6 +33,8 @@ export function BalanceBlock({
   privacy = false,
   onTogglePrivacy,
   refreshing = false,
+  showChange = true,
+  extra,
 }: BalanceBlockProps) {
   if (totalUsd === null) {
     return (
@@ -55,9 +62,12 @@ export function BalanceBlock({
           {privacy ? <EyeIcon size={18} /> : <EyeOffIcon size={18} />}
         </span>
       </button>
-      <p className={`mt-1 text-sm ${privacy ? "text-muted" : pnlColor(changeUsd)}`}>
-        {privacy ? HIDDEN : formatChange(changeUsd, changePct)}
-      </p>
+      {showChange && (
+        <p className={`mt-1 text-sm ${privacy ? "text-muted" : pnlColor(changeUsd)}`}>
+          {privacy ? HIDDEN : formatChange(changeUsd, changePct)}
+        </p>
+      )}
+      {extra}
       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted" aria-live="polite">
         {refreshing ? (
           <>

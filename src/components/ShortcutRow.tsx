@@ -6,11 +6,14 @@ export type ShortcutRowProps = {
   /** Exactly 4 action ids, picked from the + menu. */
   actions: ActionId[];
   onSelect?: (id: ActionId) => void;
+  /** Small line under the row, e.g. "Your 4 shortcuts · everything else is in +". */
+  caption?: string;
 };
 
 /** Four shortcut buttons. Same action system as the + menu. */
-export function ShortcutRow({ actions, onSelect }: ShortcutRowProps) {
+export function ShortcutRow({ actions, onSelect, caption }: ShortcutRowProps) {
   return (
+    <div>
     <nav aria-label="Shortcuts" className="grid grid-cols-4 gap-2">
       {actions.slice(0, 4).map((id) => {
         const a = actionById(id);
@@ -30,5 +33,7 @@ export function ShortcutRow({ actions, onSelect }: ShortcutRowProps) {
         );
       })}
     </nav>
+    {caption && <p className="mt-2 text-center text-xs text-muted">{caption}</p>}
+    </div>
   );
 }

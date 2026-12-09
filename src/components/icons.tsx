@@ -76,3 +76,5 @@ export const SavingsIcon = icon("Savings", <><circle cx="12" cy="12" r="9" /><pa
 export const QrIcon = icon("Qr", <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4" /></>);
 export const LayersIcon = icon("Layers", <><path d="M12 2 2 7l10 5 10-5-10-5Z" /><path d="m2 17 10 5 10-5" /><path d="m2 12 10 5 10-5" /></>);
 export const DownloadIcon = icon("Download", <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />);
+export const ArrowDownIcon = icon("ArrowDown", <path d="M12 5v14M19 12l-7 7-7-7" />);
+export const StarIcon = icon("Star", <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" />);

@@ -14,6 +14,8 @@ export type PositionCardProps =
       position: Perp;
       /** Current price, used to say how far liquidation is. */
       markPrice?: number;
+      /** Shown in the warning state, e.g. "Add margin". Ignored when the card is a link. */
+      action?: { label: string; onClick: () => void };
     });
 
 export function PositionCard(props: PositionCardProps) {
@@ -81,7 +83,8 @@ function PerpBody({
   privacy,
   href,
   markPrice,
-}: Common & { position: Perp; markPrice?: number }) {
+  action,
+}: Common & { position: Perp; markPrice?: number; action?: { label: string; onClick: () => void } }) {
   const distancePct =
     markPrice !== undefined ? (Math.abs(p.liqPrice - markPrice) / markPrice) * 100 : undefined;
 
@@ -120,12 +123,23 @@ function PerpBody({
       </dl>
 
       {p.nearLiquidation && (
-        <p className="mt-3 flex items-center gap-2 text-sm text-warning">
-          <AlertTriangleIcon size={16} className="shrink-0" />
-          {distancePct !== undefined
-            ? `${distancePct.toFixed(1)}% from liquidation`
-            : "Within 6% of liquidation"}
-        </p>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-sm text-warning">
+            <AlertTriangleIcon size={16} className="shrink-0" />
+            {distancePct !== undefined
+              ? `${distancePct.toFixed(1)}% from liquidation`
+              : "Within 6% of liquidation"}
+          </p>
+          {action && !href && (
+            <button
+              type="button"
+              onClick={action.onClick}
+              className="min-h-[44px] shrink-0 rounded-pill bg-warning px-4 text-sm font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
+            >
+              {action.label}
+            </button>
+          )}
+        </div>
       )}
     </Shell>
   );

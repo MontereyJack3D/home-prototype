@@ -1,10 +1,5 @@
-import { ScreenHeader, Placeholder } from "@/components/ui/ScreenHeader";
+import { PredictFlow } from "@/components/onboarding/flows";
 
-export default function OnboardingPredictPage() {
-  return (
-    <>
-      <ScreenHeader title="Predict" />
-      <Placeholder>Buy shares in real-world outcomes. Onboarding flow coming next.</Placeholder>
-    </>
-  );
+export default function Page() {
+  return <PredictFlow />;
 }
