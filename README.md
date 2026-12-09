@@ -68,7 +68,8 @@ npm run lint
 - `src/lib/format.ts`: number formatting.
 - `src/components/home/BeforeHome.tsx` and `src/lib/beforeProblems.ts`: the annotated Before view shown when Demo controls is set to Before.
 - `src/components/history/HistoryList.tsx`, `src/components/home/NotificationsSheet.tsx`: History (clock) and Notifications (bell).
-- `src/lib/suggestions.ts`: rule-based suggestion ranker. Each rule has states, a trigger over mock data, copy, CTA, type (safety or growth) and a metric. Home shows the top one; Demo controls > Suggestions lists every rule and can force one.
+- `src/lib/suggestions.ts`: rule-based suggestion ranker. Each rule has states, a trigger over mock data, copy, CTA, type (safety or growth) and a metric. Safety alerts show under the balance and the top growth suggestion shows after the token list; Demo controls > Suggestions lists every rule and can force one.
+- `src/components/home/TokenList.tsx`: Home token rows, with tokens under $1 and unverified tokens folded into "Small balances".
 - `src/lib/market.ts`: sample prices, chart series, market facts, receive addresses and buy quotes for every token, held or not.
 - `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, bridge the rest) and the one all-in, worst-case fee.
 - `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.

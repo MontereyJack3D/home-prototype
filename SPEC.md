@@ -20,7 +20,7 @@ A clickable mobile prototype for a Staff PM interview. It shows a redesigned cry
 - System banner (above balance): ONLY for safety alerts and live incidents. Never promos.
 - Pending pill (below balance): only while a transaction is in flight; it disappears on confirm.
 - Shortcut row: 4 buttons, picked from the + menu. Defaults: New and Holder = Buy, Swap, Send, Receive. Trader = Perps, Predict, Swap, Send. Users can pin their own.
-- Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"; a chevron on grouped rows shows or hides the by-network split in place, and tapping the row opens the token page), one suggestion card, link to Explore.
+- Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"; a chevron on grouped rows shows or hides the by-network split in place, and tapping the row opens the token page; tokens under $1 and unverified tokens fold into a "Small balances" row with their count and total and a Show / Hide toggle, hidden by default), one growth suggestion card, link to Explore. Safety alerts sit right under the balance instead (see Suggestion slots).
 - Bottom nav: Home, Explore, Money, Social, plus a floating + button that opens the full action menu.
 - Not on Home: perps or prediction market cards, top traders, default watchlist, NFTs grid, promo banners, Earn pitches other than one suggestion.
 
@@ -38,8 +38,10 @@ Opens from any token row. Price with change for the chosen range, a chart (1H, 1
 - Buy: from a token page it opens on the amount for that token. From a generic entry point (Add funds, shortcut, + menu) it asks which token first. Amount with quick picks, Pay with sheet (Apple Pay, Card, Bank), network choice, and a quote before paying. A New wallet's first purchase counts as its first move.
 - Receive: one row per network with the address, Copy and QR. Networks that share an address say so. From a token page it lists only that token's networks.
 
-## Suggestion slot
-One card at a time, never above holdings. "Not now" mutes that type for 14 days. The card says plainly if the action is a swap, bridge or leverage. Safety suggestions always rank first.
+## Suggestion slots
+- Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.
+- Growth: one card after the token list, never above holdings. "Not now" mutes that type for 14 days.
+The card says plainly if the action is a swap, bridge or leverage.
 
 ## Design tokens
 - Background #000000, surface #111216, raised #17181C, border #2A2D35

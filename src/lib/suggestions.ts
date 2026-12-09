@@ -5,9 +5,10 @@ import { formatUsd } from "@/lib/format";
 /**
  * Rule-based suggestion ranker.
  *
- * Every rule has a trigger over the account's mock data. Home shows only the
- * top rule that fires: safety rules always outrank growth rules, then the
- * lower `rank` wins. "Not now" mutes a growth rule for 14 days; safety rules
+ * Every rule has a trigger over the account's mock data. Home has two slots:
+ * safety rules that fire show right under the balance (top one first, the rest
+ * one tap away), and the top growth rule shows after the token list. Within a
+ * type, the lower `rank` wins. "Not now" mutes a growth rule for 14 days; safety rules
  * cannot be muted. Growth rules stay quiet in a user's first session, except
  * the one that helps them make a first move.
  */
@@ -331,7 +332,8 @@ export const RULES: SuggestionRule[] = [
     rank: 70,
     metric: "dust_cleaned",
     trigger: ({ p }) => {
-      const dust = p.tokens.filter((t) => t.valueUsd < DUST_USD);
+      // Unverified tokens are likely scams: never suggest swapping them, which would mean approving them.
+      const dust = p.tokens.filter((t) => t.valueUsd < DUST_USD && !t.unverified);
       if (dust.length < 2) return miss(`Fewer than 2 tokens under ${usd(DUST_USD)}`);
       const total = dust.reduce((a, t) => a + t.valueUsd, 0);
       return hit(`${dust.length} tokens under ${usd(DUST_USD)}`, { n: String(dust.length), total: usd(total) });
@@ -440,9 +442,26 @@ export function toSuggestion(rule: SuggestionRule, vars: Vars): Suggestion & { h
   };
 }
 
-/** The one card Home shows: a forced rule (Demo controls), else the top rule that fires. */
-export function pickTop(results: RuleResult[], forcedId: string | null) {
+export type HomeSlots = {
+  /** Every safety rule that fires, top first. Home shows these right under the balance. */
+  safety: (Suggestion & { href: string })[];
+  /** The one growth card, at the bottom of Home after the token list. */
+  growth: (Suggestion & { href: string }) | null;
+};
+
+/**
+ * What Home shows. Safety and growth have separate slots: safety sits above
+ * the fold under the balance, growth stays below holdings. A rule forced from
+ * Demo controls takes its type's slot (and goes first among safety cards).
+ */
+export function pickSlots(results: RuleResult[], forcedId: string | null): HomeSlots {
   const forced = forcedId ? results.find((r) => r.rule.id === forcedId) : undefined;
-  const top = forced ?? results.find((r) => r.status === "fires");
-  return top ? toSuggestion(top.rule, top.vars) : null;
+  const firing = results.filter((r) => r.status === "fires" && r !== forced);
+  const safety = firing.filter((r) => r.rule.type === "safety");
+  const growth = firing.filter((r) => r.rule.type === "growth");
+  if (forced) (forced.rule.type === "safety" ? safety : growth).unshift(forced);
+  return {
+    safety: safety.map((r) => toSuggestion(r.rule, r.vars)),
+    growth: growth[0] ? toSuggestion(growth[0].rule, growth[0].vars) : null,
+  };
 }

@@ -75,6 +75,7 @@ export function TokenRow({ token, href, onClick, privacy }: TokenRowProps) {
         <span className="block text-sm leading-snug text-muted">
           {grouped ? `All networks · ${token.networks!.length}` : token.ticker}
           {token.note && <span className="text-secondary"> · {token.note}</span>}
+          {token.unverified && <span className="text-warning"> · Unverified, likely a scam</span>}
         </span>
       </span>
       <span className="font-display font-medium">{money(token.valueUsd)}</span>

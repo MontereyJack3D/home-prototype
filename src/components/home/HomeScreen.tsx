@@ -20,7 +20,7 @@ import { PendingPill } from "@/components/PendingPill";
 import { ShortcutRow } from "@/components/ShortcutRow";
 import { SectionHeader } from "@/components/SectionHeader";
 import { PositionCard } from "@/components/PositionCard";
-import { TokenRow } from "@/components/TokenRow";
+import { TokenList } from "@/components/home/TokenList";
 import { SuggestionCard } from "@/components/SuggestionCard";
 import { AllocationBar } from "@/components/AllocationBar";
 import { BottomNav } from "@/components/BottomNav";
@@ -28,6 +28,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import {
   CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   ReceiveIcon,
   SavingsIcon,
@@ -186,6 +187,7 @@ function NewHome({ data, balance }: HomeProps) {
   return (
     <>
       <div className="pt-2">{balance}</div>
+      <SafetyAlerts data={data} />
 
       <section aria-labelledby="ready-h" className="rounded-card border border-border bg-surface p-4">
         <h2 id="ready-h" className="font-display text-xl font-semibold">
@@ -299,6 +301,7 @@ function HolderHome({ data, balance }: HomeProps) {
   return (
     <>
       <div className="pt-2">{balance}</div>
+      <SafetyAlerts data={data} />
       <Pending />
 
       <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption="Your 4 shortcuts · everything else is in +" />
@@ -326,11 +329,7 @@ function HolderHome({ data, balance }: HomeProps) {
       {data.tokens.length > 0 && (
         <section aria-labelledby="tokens-h">
           <SectionHeader id="tokens-h" title="Tokens" value={money(data.totals.tokensUsd)} />
-          <div className="-mx-2">
-            {data.tokens.map((t) => (
-              <TokenRow key={t.symbol} token={t} href={`/token/${t.symbol}`} privacy={privacy} />
-            ))}
-          </div>
+          <TokenList tokens={data.tokens} privacy={privacy} />
         </section>
       )}
 
@@ -349,18 +348,49 @@ function HolderHome({ data, balance }: HomeProps) {
   );
 }
 
-/** The suggestion slot: one card, the top-ranked rule (see lib/suggestions.ts). Never above holdings. */
+/**
+ * Safety slot, right under the balance so it is above the fold. Shows the top
+ * safety alert; any others are one tap away so holdings stay on screen.
+ */
+function SafetyAlerts({ data }: { data: Portfolio }) {
+  const router = useRouter();
+  const { safety } = useSuggestions(data);
+  const [showAll, setShowAll] = useState(false);
+  if (safety.length === 0) return null;
+  const shown = showAll ? safety : safety.slice(0, 1);
+  const more = safety.length - 1;
+  return (
+    <section aria-label="Safety alerts" className="space-y-2">
+      {shown.map((s) => (
+        <SuggestionCard key={s.id} suggestion={s} onReview={() => router.push(s.href, { scroll: false })} />
+      ))}
+      {more > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          aria-expanded={showAll}
+          className="flex min-h-[44px] w-full items-center justify-center gap-1 rounded-card text-sm font-medium text-loss hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {showAll ? "Show fewer safety alerts" : `${more} more safety ${more === 1 ? "alert" : "alerts"}`}
+          <ChevronDownIcon size={16} className={`transition-transform ${showAll ? "rotate-180" : ""}`} />
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Growth slot: one card, the top growth rule (see lib/suggestions.ts). Below holdings. */
 function HomeSuggestion({ data }: { data: Portfolio }) {
   const router = useRouter();
-  const { top } = useSuggestions(data);
+  const { growth } = useSuggestions(data);
   const dismissSuggestion = useAppStore((s) => s.dismissSuggestion);
-  if (!top) return null;
+  if (!growth) return null;
   return (
     <SuggestionCard
-      key={top.id}
-      suggestion={top}
-      onReview={() => router.push(top.href, { scroll: false })}
-      onNotNow={() => dismissSuggestion(top.type)}
+      key={growth.id}
+      suggestion={growth}
+      onReview={() => router.push(growth.href, { scroll: false })}
+      onNotNow={() => dismissSuggestion(growth.type)}
     />
   );
 }
@@ -380,6 +410,7 @@ function TraderHome({ data, balance }: HomeProps) {
     <>
       {data.incident && <SystemBanner variant={data.incident.severity} message={data.incident.message} />}
       <div className="pt-2">{balance}</div>
+      <SafetyAlerts data={data} />
       <Pending />
 
       <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption="Picked for how you trade · change them in +" />
@@ -403,11 +434,7 @@ function TraderHome({ data, balance }: HomeProps) {
 
       <section aria-labelledby="tokens-h">
         <SectionHeader id="tokens-h" title="Tokens" value={money(data.totals.tokensUsd)} />
-        <div className="-mx-2">
-          {data.tokens.map((t) => (
-            <TokenRow key={t.symbol} token={t} href={`/token/${t.symbol}`} privacy={privacy} />
-          ))}
-        </div>
+        <TokenList tokens={data.tokens} privacy={privacy} />
       </section>
 
       {data.watchlist.length > 0 && (

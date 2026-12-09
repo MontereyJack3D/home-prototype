@@ -171,7 +171,7 @@ const STATUS: Record<RuleResult["status"], { label: string; cls: string }> = {
 function SuggestionsTab() {
   const userState = useAppStore((s) => s.userState);
   const { data } = usePortfolio();
-  const { results, top } = useSuggestions(data);
+  const { results, safety, growth } = useSuggestions(data);
   const forced = useAppStore((s) => s.forcedSuggestion);
   const force = useAppStore((s) => s.forceSuggestion);
   const unmute = useAppStore((s) => s.unmuteSuggestion);
@@ -182,8 +182,8 @@ function SuggestionsTab() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-secondary">
-        Every rule, in rank order, checked against <span className="font-medium text-fg">{label}</span>. Home
-        shows only the top one. Safety always ranks first.
+        Every rule, in rank order, checked against <span className="font-medium text-fg">{label}</span>. Safety
+        alerts show under the balance; the top growth suggestion shows after the token list.
       </p>
 
       {forced && (
@@ -197,7 +197,7 @@ function SuggestionsTab() {
 
       <ol className="flex flex-col gap-2">
         {results.map(({ rule, status, why }) => {
-          const onHome = top?.id === rule.id;
+          const onHome = safety.some((s) => s.id === rule.id) || growth?.id === rule.id;
           const isForced = forced === rule.id;
           const st = STATUS[status];
           return (

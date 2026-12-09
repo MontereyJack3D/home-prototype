@@ -32,6 +32,8 @@ export type Token = {
   networks?: NetworkHolding[];
   /** Short tag shown under the row, e.g. "Margin available". */
   note?: string;
+  /** Sent without being asked for and not on any verified list. Treated as a likely scam. */
+  unverified?: boolean;
 };
 
 export type Prediction = {
@@ -259,6 +261,8 @@ const holder: MockAccount = {
     { symbol: "arb", ticker: "ARB", name: "Arbitrum", valueUsd: 1.52 },
     { symbol: "pol", ticker: "POL", name: "Polygon", valueUsd: 0.98 },
     { symbol: "ldo", ticker: "LDO", name: "Lido DAO", valueUsd: 0.67 },
+    // Unrequested airdrop with no market. Worth $0, so totals are unchanged.
+    { symbol: "rewardpass", ticker: "RWD", name: "Reward pass: claim $5,000", valueUsd: 0, unverified: true },
   ],
   perps: null,
   watchlist: [],
