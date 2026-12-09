@@ -4,7 +4,7 @@ A clickable mobile prototype of a redesigned crypto wallet Home screen that chan
 
 ## Live preview
 
-https://home-prototype-yw79snp0d-christopherjrivers-6734s-projects.vercel.app/?_vercel_share=ruAvjRUKkHjWmwC46BRvkVJWEKEHVeCC
+https://home-prototype-mdju50cid-christopherjrivers-6734s-projects.vercel.app/?_vercel_share=KSfcmiFzGfpPO6rd3YMwxD5bdZfpn4uz
 
 Only people with this link can open it. Without the `_vercel_share` part, Vercel asks for a login. Open it on a laptop so Demo controls show beside the phone (they appear at 1024px wide and up).
 
