@@ -2,6 +2,20 @@
 
 A clickable mobile prototype of a redesigned crypto wallet Home screen that changes by user state (New, Holder, Trader). It is a concept with a neutral dark style. See [SPEC.md](SPEC.md) for the full spec.
 
+## Live preview
+
+https://home-prototype-yw79snp0d-christopherjrivers-6734s-projects.vercel.app/?_vercel_share=ruAvjRUKkHjWmwC46BRvkVJWEKEHVeCC
+
+Only people with this link can open it. Without the `_vercel_share` part, Vercel asks for a login. Open it on a laptop so Demo controls show beside the phone (they appear at 1024px wide and up).
+
+## How to demo
+
+1. In Demo controls, pick **New**. On Home, tap **Predict**, pick a market and a stake, buy Yes, then tap **Go to Home**.
+2. Pick **Holder** in Demo controls to show a funded Home: balance, the 4 shortcuts, and only what this person holds.
+3. Tap a token row to open its drawer (balance by network, Send), close it, then tap **+** for the full action menu.
+4. Pick **Trader** to show the same Home rebuilt around open positions, P&L and the safety banner.
+5. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
+
 ## Run it
 
 Needs Node 20 or later.
