@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PhoneFrame } from "@/components/shell/PhoneFrame";
-import { DemoControls } from "@/components/shell/DemoControls";
+import { LazyDemoControls } from "@/components/shell/LazyDemoControls";
 import { StoreHydrator } from "@/components/shell/StoreHydrator";
 import { PendingTxDriver } from "@/components/shell/PendingTxDriver";
 
@@ -15,7 +15,7 @@ export default function PhoneLayout({
   return (
     <>
       <PhoneFrame sheet={sheet}>{children}</PhoneFrame>
-      <DemoControls />
+      <LazyDemoControls />
       <StoreHydrator />
       <PendingTxDriver />
     </>

@@ -1,8 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useAppStore, type UserState } from "@/lib/store";
-import { derivePortfolio } from "@/lib/balanceService";
+import { derivePortfolio, usePortfolio } from "@/lib/balanceService";
 import { formatUsd } from "@/lib/format";
+import { useSuggestions } from "@/lib/useSuggestions";
+import type { RuleResult } from "@/lib/suggestions";
+import { BEFORE_PROBLEMS } from "@/lib/beforeProblems";
 
 const STATES: { id: UserState; label: string; hint: string }[] = [
   { id: "new", label: "New", hint: "Empty wallet, first session" },
@@ -11,8 +15,59 @@ const STATES: { id: UserState; label: string; hint: string }[] = [
   { id: "trader", label: "Trader", hint: `${formatUsd(derivePortfolio("trader").totals.totalUsd)}, open perps` },
 ];
 
+type Tab = "controls" | "suggestions";
+
 /** Desktop only. Hidden on a real phone. */
 export function DemoControls() {
+  const [tab, setTab] = useState<Tab>("controls");
+  // Warm the Before view so flipping the toggle is instant.
+  useEffect(() => {
+    import("@/components/home/BeforeHome");
+  }, []);
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "controls", label: "Controls" },
+    { id: "suggestions", label: "Suggestions" },
+  ];
+
+  return (
+    <aside
+      aria-label="Demo controls"
+      className="fixed inset-y-0 right-0 hidden w-[320px] flex-col border-l border-border bg-surface lg:flex"
+    >
+      <div className="px-6 pt-6">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted">Prototype</p>
+        <h2 className="mt-1 font-display text-xl font-semibold">Demo controls</h2>
+        <div role="tablist" aria-label="Demo controls sections" className="mt-4 flex gap-1 rounded-pill bg-raised p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              id={`demo-tab-${t.id}`}
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`demo-panel-${t.id}`}
+              onClick={() => setTab(t.id)}
+              className={`min-h-[44px] flex-1 rounded-pill text-sm font-medium transition-colors ${
+                tab === t.id ? "bg-surface text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        id={`demo-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`demo-tab-${tab}`}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6"
+      >
+        {tab === "controls" ? <ControlsTab /> : <SuggestionsTab />}
+      </div>
+    </aside>
+  );
+}
+
+function ControlsTab() {
   const userState = useAppStore((s) => s.userState);
   const setUserState = useAppStore((s) => s.setUserState);
   const showBefore = useAppStore((s) => s.showBefore);
@@ -21,14 +76,7 @@ export function DemoControls() {
   const firstMove = useAppStore((s) => s.firstMove);
 
   return (
-    <aside
-      aria-label="Demo controls"
-      className="fixed inset-y-0 right-0 hidden w-[320px] flex-col gap-8 border-l border-border bg-surface p-6 lg:flex"
-    >
-      <div>
-        <p className="text-xs font-medium uppercase tracking-wider text-muted">Prototype</p>
-        <h2 className="mt-1 font-display text-xl font-semibold">Demo controls</h2>
-      </div>
+    <div className="flex flex-1 flex-col gap-8">
 
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-medium text-secondary">User state</h3>
@@ -77,6 +125,21 @@ export function DemoControls() {
             className="relative h-7 w-12 rounded-full bg-border transition-colors after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-fg after:transition-transform peer-checked:bg-accent peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-accent"
           />
         </label>
+        {showBefore && (
+          <ol aria-label="Problems marked in the Before view" className="flex flex-col gap-2">
+            {BEFORE_PROBLEMS.map((p) => (
+              <li key={p.n} className="flex gap-2 text-sm">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-callout text-xs font-bold text-bg">
+                  {p.n}
+                </span>
+                <span>
+                  <span className="font-medium">{p.title}.</span>{" "}
+                  <span className="text-muted">{p.why}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
 
       <section className="flex flex-col gap-3">
@@ -93,6 +156,100 @@ export function DemoControls() {
       <p className="mt-auto text-xs leading-relaxed text-muted">
         Concept only. Not affiliated with any wallet brand. All balances are sample data.
       </p>
-    </aside>
+    </div>
+  );
+}
+
+const STATUS: Record<RuleResult["status"], { label: string; cls: string }> = {
+  fires: { label: "Fires", cls: "text-gain" },
+  muted: { label: "Muted", cls: "text-warning" },
+  "first-session": { label: "Held back", cls: "text-warning" },
+  "no-trigger": { label: "Doesn't fire", cls: "text-muted" },
+  "other-state": { label: "Not for this state", cls: "text-muted" },
+};
+
+function SuggestionsTab() {
+  const userState = useAppStore((s) => s.userState);
+  const { data } = usePortfolio();
+  const { results, top } = useSuggestions(data);
+  const forced = useAppStore((s) => s.forcedSuggestion);
+  const force = useAppStore((s) => s.forceSuggestion);
+  const unmute = useAppStore((s) => s.unmuteSuggestion);
+  const label = STATES.find((s) => s.id === userState)?.label;
+
+  if (!data) return <p className="text-sm text-muted">Loading…</p>;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-secondary">
+        Every rule, in rank order, checked against <span className="font-medium text-fg">{label}</span>. Home
+        shows only the top one. Safety always ranks first.
+      </p>
+
+      {forced && (
+        <div className="flex items-center justify-between gap-3 rounded-card border border-accent/40 bg-accent/10 px-3 py-2 text-sm">
+          <span>Forcing a suggestion on Home</span>
+          <button type="button" onClick={() => force(null)} className="min-h-[44px] font-medium text-accent">
+            Stop forcing
+          </button>
+        </div>
+      )}
+
+      <ol className="flex flex-col gap-2">
+        {results.map(({ rule, status, why }) => {
+          const onHome = top?.id === rule.id;
+          const isForced = forced === rule.id;
+          const st = STATUS[status];
+          return (
+            <li
+              key={rule.id}
+              className={`rounded-card border px-3 py-3 ${onHome ? "border-accent bg-raised" : "border-border"}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-sm font-medium leading-snug">{rule.name}</span>
+                <span
+                  className={`shrink-0 rounded-pill px-2 py-1 text-[11px] font-medium ${
+                    rule.type === "safety" ? "bg-loss/10 text-loss" : "bg-raised text-secondary"
+                  }`}
+                >
+                  {rule.type === "safety" ? "Safety" : "Growth"}
+                </span>
+              </div>
+              <p className="mt-1 text-xs">
+                {onHome ? (
+                  <span className="font-medium text-accent">{isForced ? "On Home (forced)" : "On Home"}</span>
+                ) : (
+                  <span className={`font-medium ${st.cls}`}>{st.label}</span>
+                )}
+                <span className="text-muted"> · {why}</span>
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-muted">
+                {rule.states.join(" · ")} · {rule.metric}
+              </p>
+              <div className="mt-2 flex gap-3">
+                <button
+                  type="button"
+                  aria-pressed={isForced}
+                  aria-label={`${isForced ? "Stop showing" : "Show"} ${rule.name} on Home`}
+                  onClick={() => force(isForced ? null : rule.id)}
+                  className="min-h-[44px] text-xs font-medium text-accent hover:underline"
+                >
+                  {isForced ? "Stop showing" : "Show on Home"}
+                </button>
+                {status === "muted" && (
+                  <button
+                    type="button"
+                    onClick={() => unmute(rule.id)}
+                    className="min-h-[44px] text-xs font-medium text-secondary hover:underline"
+                  >
+                    Unmute
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

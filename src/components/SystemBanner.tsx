@@ -23,7 +23,7 @@ export function SystemBanner({ variant, message, action }: SystemBannerProps) {
       role={variant === "safety" ? "alert" : "status"}
       className={`flex gap-3 rounded-card border p-3 text-sm text-fg ${s.box}`}
     >
-      <Icon size={18} className={`mt-0.5 shrink-0 ${s.icon}`} />
+      <Icon size={18} className={`mt-1 shrink-0 ${s.icon}`} />
       <div>
         <span className="sr-only">{s.label}: </span>
         <p>{message}</p>

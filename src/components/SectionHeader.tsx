@@ -19,7 +19,7 @@ export function SectionHeader({ title, value, action, id }: SectionHeaderProps) 
       {action ? (
         <Link
           href={action.href}
-          className="-mr-2 flex min-h-[44px] items-center gap-0.5 px-2 text-sm font-medium text-accent"
+          className="-mr-2 flex min-h-[44px] items-center gap-1 px-2 text-sm font-medium text-accent"
         >
           {action.label}
           <ChevronRightIcon size={16} />

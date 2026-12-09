@@ -14,7 +14,7 @@ export function OnboardingShell({
 }) {
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-10 bg-bg/90 px-2 pt-[max(env(safe-area-inset-top),12px)] pb-2 backdrop-blur sm:pt-4">
+      <header className="sticky top-0 z-10 bg-bg px-2 pt-[max(env(safe-area-inset-top),12px)] pb-2 sm:pt-4">
         <Link
           href="/home"
           className="inline-flex min-h-[44px] items-center gap-1 rounded-pill pl-2 pr-3 text-sm font-medium text-secondary hover:bg-raised hover:text-fg"

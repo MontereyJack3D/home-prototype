@@ -64,7 +64,7 @@ function PredictionBody({ position: p, privacy, href }: Common & { position: Pre
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-medium leading-snug">{p.market}</p>
-          <p className="mt-0.5 text-sm text-muted">
+          <p className="mt-1 text-sm text-muted">
             <span className="text-secondary">{p.side}</span> · {p.marketPct}% chance
           </p>
         </div>
@@ -103,7 +103,7 @@ function PerpBody({
             {p.asset} {p.leverage}x{" "}
             <span className={p.side === "Long" ? "text-gain" : "text-loss"}>{p.side}</span>
           </p>
-          <p className="mt-0.5 text-sm text-muted">Perp · leverage</p>
+          <p className="mt-1 text-sm text-muted">Perp · leverage</p>
         </div>
         <div className="text-right">
           <p className="text-xs text-muted">P&amp;L</p>

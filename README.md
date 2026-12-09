@@ -50,5 +50,8 @@ npm run lint
 - `src/data/mock.ts`: typed mock data for New, Holder and Trader.
 - `src/lib/balanceService.ts`: fake balance service. Every screen reads money from `usePortfolio()`, which derives totals from line items and simulates a 600ms load (skeletons show meanwhile, never $0).
 - `src/lib/format.ts`: number formatting.
+- `src/components/home/BeforeHome.tsx` and `src/lib/beforeProblems.ts`: the annotated Before view shown when Demo controls is set to Before.
+- `src/components/history/HistoryList.tsx`, `src/components/home/NotificationsSheet.tsx`: History (clock) and Notifications (bell).
+- `src/lib/suggestions.ts`: rule-based suggestion ranker. Each rule has states, a trigger over mock data, copy, CTA, type (safety or growth) and a metric. Home shows the top one; Demo controls > Suggestions lists every rule and can force one.
 - `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, bridge the rest) and the one all-in, worst-case fee.
 - `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.

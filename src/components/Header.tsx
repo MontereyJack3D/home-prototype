@@ -30,7 +30,7 @@ export function Header({
 
   return (
     <header
-      className={`${sticky ? "sticky top-0" : ""} z-10 flex items-center justify-between bg-bg/90 px-2 pt-[max(env(safe-area-inset-top),12px)] pb-2 backdrop-blur sm:pt-4`}
+      className={`${sticky ? "sticky top-0" : ""} z-10 flex items-center justify-between bg-bg px-2 pt-[max(env(safe-area-inset-top),12px)] pb-2 sm:pt-4`}
     >
       <button
         type="button"

@@ -70,6 +70,8 @@ export const payoutIfYes = (stakeUsd: number, priceCents: number) =>
 
 // ---------- Result ----------
 
+const fundedUsd = (m: FirstMove) => (m.kind === "predict" ? m.stakeUsd : m.amountUsd);
+
 export function pendingLabel(m: FirstMove): string {
   switch (m.kind) {
     case "save":
@@ -126,14 +128,34 @@ export function accountFromFirstMove(m: FirstMove): MockAccount {
 
   return {
     accountName: "Account 1",
-    unreadNotifications: 1,
+    notifications: [
+      {
+        id: `n-first-${m.at}`,
+        kind: "incoming",
+        title: `You added ${formatUsd(fundedUsd(m))}`,
+        body: "It arrived and went straight into your first move.",
+        minsAgo: 1,
+        unread: true,
+      },
+    ],
+    transactions: [
+      {
+        id: `t-first-fund-${m.at}`,
+        kind: "buy",
+        title: "Added funds",
+        detail: m.kind === "save" ? PAY_METHODS.find((x) => x.id === m.method)!.label : "Card",
+        amountUsd: fundedUsd(m),
+        direction: "in",
+        minsAgo: 1,
+      },
+    ],
     stated: { totalUsd, todayChangeUsd: 0, todayChangePct: 0, tokensUsd },
     tokens,
     predictions,
     perps: null,
     watchlist: [],
     pendingTx: null,
-    suggestions: [],
+    signals: { txCount: 1 },
     incident: null,
     checklist: [
       { id: "backup", label: "Back up your wallet", done: true },

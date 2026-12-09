@@ -12,6 +12,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { PositionCard } from "@/components/PositionCard";
 import { TokenRow } from "@/components/TokenRow";
 import { SuggestionCard } from "@/components/SuggestionCard";
+import { ruleById, toSuggestion } from "@/lib/suggestions";
 import { BottomNav } from "@/components/BottomNav";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AllocationBar } from "@/components/AllocationBar";
@@ -27,9 +28,14 @@ const usdc = trader.tokens[0];
 const op = holder.tokens[1];
 const dai = holder.tokens.find((t) => t.symbol === "dai") as Token;
 
+const fromRule = (id: string) => {
+  const r = ruleById(id)!;
+  return toSuggestion(r, r.sample);
+};
+
 const SAMPLE_SUGGESTIONS: Suggestion[] = [
-  holder.suggestions[0],
-  trader.suggestions[0],
+  fromRule("idle-stable-to-musd"),
+  fromRule("near-liquidation"),
   {
     id: "s-bridge",
     type: "consolidate-network",
@@ -130,7 +136,7 @@ export function Gallery() {
               changeUsd={126.3}
               changePct={2.7}
               extra={
-                <p className="mt-0.5 text-sm text-secondary">
+                <p className="mt-1 text-sm text-secondary">
                   Open P&amp;L <span className="text-gain">+$88.40</span>
                 </p>
               }

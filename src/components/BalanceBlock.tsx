@@ -58,7 +58,7 @@ export function BalanceBlock({
         <span className="font-display text-5xl font-semibold tracking-tight">
           {privacy ? HIDDEN : formatUsd(totalUsd)}
         </span>
-        <span className="text-muted opacity-60 transition-opacity group-hover:opacity-100">
+        <span className="text-muted transition-colors group-hover:text-fg">
           {privacy ? <EyeIcon size={18} /> : <EyeOffIcon size={18} />}
         </span>
       </button>
@@ -68,7 +68,7 @@ export function BalanceBlock({
         </p>
       )}
       {extra}
-      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted" aria-live="polite">
+      <p className="mt-1 flex items-center gap-2 text-xs text-muted" aria-live="polite">
         {refreshing ? (
           <>
             <SpinnerIcon size={12} className="animate-spin" />

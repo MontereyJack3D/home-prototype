@@ -41,6 +41,8 @@ export type TokenDrawerProps = {
 };
 
 type Draft = { amount: string; recipient: string; toNetwork: string };
+
+const DEMO_AMOUNT: Record<string, string> = { eth: "0.002", usdc: "100" };
 type Step = "overview" | "send" | "review";
 
 /** Token drawer: total, spendable anywhere, actions, by-network breakdown, and a mocked Send flow. */
@@ -68,7 +70,8 @@ export function TokenDrawer({ symbol, mode }: TokenDrawerProps) {
     setDraft(
       (d) =>
         d ?? {
-          amount: token.symbol === "eth" ? "0.002" : "",
+          // Demo defaults that need a bridge to the smallest holding, so the Route step shows.
+          amount: DEMO_AMOUNT[token.symbol] ?? "",
           recipient: "",
           toNetwork: smallest?.network ?? "",
         },
@@ -125,7 +128,7 @@ function Overview({ token, onSend }: { token: Token; onSend: () => void }) {
         <p className="text-sm text-muted">{token.name}</p>
         <p className="font-display text-4xl font-semibold tracking-tight">{money(token.valueUsd)}</p>
         {nets.length > 0 && (
-          <p className="mt-0.5 text-sm text-secondary">
+          <p className="mt-1 text-sm text-secondary">
             {privacy ? HIDDEN : formatQty(totalQty(token), token)}
             {multi && <span className="text-muted"> · on {nets.length} networks</span>}
           </p>
@@ -134,7 +137,7 @@ function Overview({ token, onSend }: { token: Token; onSend: () => void }) {
 
       {multi && (
         <div className="flex gap-3 rounded-card border border-accent/30 bg-accent/10 p-3">
-          <GlobeIcon size={18} className="mt-0.5 shrink-0 text-accent" />
+          <GlobeIcon size={18} className="mt-1 shrink-0 text-accent" />
           <p className="text-sm text-fg">
             <span className="font-semibold">Spendable anywhere:</span> send or swap up to{" "}
             {money(spendableUsd)} on any supported network. You won&apos;t need to bridge first.
@@ -182,7 +185,7 @@ function Overview({ token, onSend }: { token: Token; onSend: () => void }) {
 
       {multi && (
         <section aria-labelledby="how-h" className="flex gap-3 rounded-card border border-border p-3">
-          <InfoIcon size={18} className="mt-0.5 shrink-0 text-muted" />
+          <InfoIcon size={18} className="mt-1 shrink-0 text-muted" />
           <div className="text-sm">
             <h3 id="how-h" className="font-medium text-fg">
               How a cross-network send works
@@ -215,7 +218,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex min-h-[64px] flex-col items-center justify-center gap-1.5 rounded-card border border-border bg-raised text-sm font-medium hover:bg-border/60 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+      className="flex min-h-[64px] flex-col items-center justify-center gap-2 rounded-card border border-border bg-raised text-sm font-medium hover:bg-border/60 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
     >
       <Icon size={20} />
       {label}
@@ -302,7 +305,7 @@ function SendForm({
           <button
             type="button"
             onClick={() => onChange({ ...draft, amount: String(max) })}
-            className="min-h-[36px] rounded-pill border border-border px-3 text-xs font-semibold text-accent hover:bg-accent/10"
+            className="min-h-[44px] rounded-pill border border-border px-4 text-xs font-semibold text-accent hover:bg-accent/10"
           >
             Max
           </button>
@@ -369,9 +372,11 @@ function SendForm({
           })}
         </div>
         <p className="mt-1 text-sm text-muted">
-          {quote.bridges > 0
-            ? "Part of this comes from another network. The wallet bridges it for you."
-            : "You already have enough on this network. No bridge needed."}
+          {!(parseFloat(draft.amount) > 0)
+            ? "Enter an amount to see if a bridge is needed."
+            : quote.bridges > 0
+              ? "Part of this comes from another network. The wallet bridges it for you."
+              : "You already have enough on this network. No bridge needed."}
         </p>
       </fieldset>
 
@@ -481,7 +486,7 @@ function Review({
               >
                 {i + 1}
               </span>
-              <span className="pt-0.5 text-secondary">
+              <span className="pt-1 text-secondary">
                 {stepText(s, token, draft.recipient)}
                 {s.kind === "bridge" && <span className="block text-xs text-muted">Usually under a minute</span>}
               </span>

@@ -30,7 +30,7 @@ export function AllocationBar({ slices, privacy }: AllocationBarProps) {
 
   return (
     <section aria-label={`Allocation: ${summary}`}>
-      <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-raised">
+      <div aria-hidden className="flex h-2 gap-1 overflow-hidden rounded-full bg-raised">
         {slices.map((s, i) => (
           <span key={s.label} style={{ width: `${pct[i]}%`, backgroundColor: s.color }} />
         ))}

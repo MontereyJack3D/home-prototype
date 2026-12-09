@@ -72,10 +72,19 @@ type AppState = {
   unpinShortcut: (id: ActionId) => void;
   dismissSuggestion: (type: string) => void;
   isSuggestionMuted: (type: string) => boolean;
+  unmuteSuggestion: (type: string) => void;
+  /** Demo controls: show this suggestion rule on Home whether or not it fires. Not saved. */
+  forcedSuggestion: string | null;
+  forceSuggestion: (id: string | null) => void;
   startPendingTx: (label: string, resolveAfterMs?: number) => void;
   /** Show the confirmed state briefly; call confirmPendingTx after to remove the pill. */
   markPendingConfirmed: () => void;
   confirmPendingTx: () => void;
+  /** Transactions confirmed this session (sends, first moves), newest first. Shown in History. Not saved. */
+  sessionTx: { id: string; label: string; at: number }[];
+  /** Notification ids the user has opened the sheet on. Clears the bell count. */
+  seenNotifications: string[];
+  markNotificationsSeen: (ids: string[]) => void;
   setShowBefore: (v: boolean) => void;
 };
 
@@ -138,6 +147,9 @@ export const useAppStore = create<AppState>()(
       dismissedSuggestions: {},
       privacyMode: false,
       firstMove: null,
+      forcedSuggestion: null,
+      seenNotifications: [],
+      sessionTx: [],
       pendingTx: MOCK[s.userState].pendingTx,
     })),
   unpinShortcut: (id) =>
@@ -151,7 +163,16 @@ export const useAppStore = create<AppState>()(
   dismissSuggestion: (type) =>
     set((s) => ({
       dismissedSuggestions: { ...s.dismissedSuggestions, [type]: Date.now() },
+      forcedSuggestion: s.forcedSuggestion === type ? null : s.forcedSuggestion,
     })),
+  unmuteSuggestion: (type) =>
+    set((s) => {
+      const rest = { ...s.dismissedSuggestions };
+      delete rest[type];
+      return { dismissedSuggestions: rest };
+    }),
+  forcedSuggestion: null,
+  forceSuggestion: (forcedSuggestion) => set({ forcedSuggestion }),
   isSuggestionMuted: (type) => {
     const at = get().dismissedSuggestions[type];
     return at !== undefined && Date.now() - at < MUTE_MS;
@@ -161,7 +182,17 @@ export const useAppStore = create<AppState>()(
     set({ pendingTx: { id: crypto.randomUUID(), label, status: "pending", resolveAfterMs } }),
   markPendingConfirmed: () =>
     set((s) => (s.pendingTx ? { pendingTx: { ...s.pendingTx, status: "confirmed" } } : s)),
-  confirmPendingTx: () => set({ pendingTx: null }),
+  confirmPendingTx: () =>
+    set((s) => ({
+      pendingTx: null,
+      sessionTx: s.pendingTx
+        ? [{ id: s.pendingTx.id, label: s.pendingTx.label, at: Date.now() }, ...s.sessionTx]
+        : s.sessionTx,
+    })),
+  sessionTx: [],
+  seenNotifications: [],
+  markNotificationsSeen: (ids) =>
+    set((s) => ({ seenNotifications: Array.from(new Set([...s.seenNotifications, ...ids])) })),
 
   setShowBefore: (showBefore) => set({ showBefore }),
   }),
@@ -177,6 +208,7 @@ export const useAppStore = create<AppState>()(
       dismissedSuggestions: s.dismissedSuggestions,
       showBefore: s.showBefore,
       firstMove: s.firstMove,
+      seenNotifications: s.seenNotifications,
     }),
     // Rehydrate after mount (see StoreHydrator) so server and first client render match.
     skipHydration: true,

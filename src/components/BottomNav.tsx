@@ -22,8 +22,8 @@ const TABS: { id: NavTab; href: string; label: string; Icon: typeof HomeIcon }[]
   { id: "social", href: "/social", label: "Social", Icon: UsersIcon },
 ];
 
-// Only Home is built in this prototype. Other tabs are buttons until they exist.
-const BUILT: NavTab[] = ["home", "explore"];
+// Explore, Money and Social are placeholder screens in this prototype.
+const BUILT: NavTab[] = ["home", "explore", "money", "social"];
 
 /** Home, Explore, Money, Social in a pill, plus a floating + that opens the full action menu. */
 export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true }: BottomNavProps) {
@@ -35,7 +35,7 @@ export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true
 
   return (
     <div
-      className={`${sticky ? "sticky bottom-0" : ""} z-20 flex items-center gap-3 bg-gradient-to-t from-bg via-bg/95 to-transparent px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]`}
+      className={`${sticky ? "sticky bottom-0" : "relative"} z-20 flex items-center gap-3 bg-bg before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-bg before:to-transparent px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)]`}
     >
       <nav
         aria-label="Main"
@@ -43,7 +43,7 @@ export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true
       >
         {TABS.map(({ id, href, label, Icon }) => {
           const isActive = current === id;
-          const cls = `flex min-h-[44px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-pill text-[11px] focus-visible:outline-2 focus-visible:outline-accent ${
+          const cls = `flex min-h-[44px] min-w-[56px] flex-col items-center justify-center gap-1 rounded-pill text-[11px] focus-visible:outline-2 focus-visible:outline-accent ${
             isActive ? "text-fg" : "text-muted hover:text-secondary"
           }`;
           const content = (

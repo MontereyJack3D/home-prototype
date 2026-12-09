@@ -6,7 +6,12 @@ import { useState, type ReactNode } from "react";
 import { useAppStore } from "@/lib/store";
 import { usePortfolio, useFreshness, type Portfolio } from "@/lib/balanceService";
 import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
-import type { Perp, Suggestion } from "@/data/mock";
+import type { Perp } from "@/data/mock";
+import { useSuggestions } from "@/lib/useSuggestions";
+import { NotificationsSheet, useNotificationsSheet, useUnreadCount } from "@/components/home/NotificationsSheet";
+import dynamic from "next/dynamic";
+
+import { AccountSheet, MenuSheet } from "@/components/home/HeaderSheets";
 import { Header } from "@/components/Header";
 import { BalanceBlock, HIDDEN } from "@/components/BalanceBlock";
 import { SystemBanner } from "@/components/SystemBanner";
@@ -32,6 +37,10 @@ import {
 } from "@/components/icons";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 
+// The Before view is a demo comparison: loaded only when it is switched on (Demo controls preloads it).
+const BeforeHome = dynamic(() => import("@/components/home/BeforeHome").then((m) => m.BeforeHome));
+const BeforeNav = dynamic(() => import("@/components/home/BeforeHome").then((m) => m.BeforeNav));
+
 /**
  * Home renders from userState. Every state shares the header, balance and nav;
  * what sits between them is chosen per state. Switching state is instant because
@@ -39,10 +48,14 @@ import { SkeletonRow } from "@/components/ui/Skeleton";
  */
 export function HomeScreen() {
   const userState = useAppStore((s) => s.userState);
+  const showBefore = useAppStore((s) => s.showBefore);
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
   const { data, loading, refreshing, refresh } = usePortfolio();
   const updatedLabel = useFreshness(data?.loadedAt);
+  const unread = useUnreadCount(data);
+  const notices = useNotificationsSheet(data);
+  const [sheet, setSheet] = useState<"account" | "menu" | null>(null);
 
   const balance = (
     <BalanceBlock
@@ -56,7 +69,7 @@ export function HomeScreen() {
       showChange={userState !== "new" && !data?.firstMoveAt}
       extra={
         data && userState === "trader" ? (
-          <p className="mt-0.5 text-sm text-secondary">
+          <p className="mt-1 text-sm text-secondary">
             Open P&amp;L{" "}
             <span className={privacy ? "text-muted" : pnlColor(data.totals.openPnlUsd)}>
               {privacy ? HIDDEN : formatSignedUsd(data.totals.openPnlUsd)}
@@ -69,12 +82,23 @@ export function HomeScreen() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <Header accountName={data?.accountName ?? null} unreadNotifications={data?.unreadNotifications} />
+      <Header
+        accountName={data?.accountName ?? null}
+        unreadNotifications={unread}
+        onNotificationsClick={notices.openSheet}
+        onAccountClick={() => setSheet("account")}
+        onMenuClick={() => setSheet("menu")}
+      />
+      <AccountSheet open={sheet === "account"} onClose={() => setSheet(null)} data={data} />
+      <MenuSheet open={sheet === "menu"} onClose={() => setSheet(null)} />
+      <NotificationsSheet open={notices.open} onClose={notices.close} freshIds={notices.freshIds} data={data} />
 
       <PullToRefresh onRefresh={refresh} refreshing={refreshing}>
         <main className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-6">
           {loading || !data ? (
             <LoadingHome balance={balance} />
+          ) : showBefore ? (
+            <BeforeHome data={data} balance={balance} />
           ) : userState === "new" ? (
             <NewHome data={data} balance={balance} />
           ) : userState === "holder" ? (
@@ -86,7 +110,7 @@ export function HomeScreen() {
       </PullToRefresh>
 
       <div className="flex-1" />
-      <BottomNav />
+      {showBefore ? <BeforeNav /> : <BottomNav />}
     </div>
   );
 }
@@ -248,6 +272,8 @@ function NewHome({ data, balance }: HomeProps) {
           ))}
         </ul>
       </section>
+
+      <HomeSuggestion data={data} />
     </>
   );
 }
@@ -255,12 +281,9 @@ function NewHome({ data, balance }: HomeProps) {
 // ---------- Holder ----------
 
 function HolderHome({ data, balance }: HomeProps) {
-  const router = useRouter();
   const privacy = useAppStore((s) => s.privacyMode);
   const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
   const recordUse = useAppStore((s) => s.recordUse);
-  const suggestion = useTopSuggestion(data);
-  const dismissSuggestion = useAppStore((s) => s.dismissSuggestion);
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
 
   return (
@@ -309,26 +332,27 @@ function HolderHome({ data, balance }: HomeProps) {
         </p>
       )}
 
-      {suggestion && (
-        <SuggestionCard
-          suggestion={suggestion}
-          onReview={() => router.push("/actions", { scroll: false })}
-          onNotNow={() => dismissSuggestion(suggestion.type)}
-        />
-      )}
+      <HomeSuggestion data={data} />
 
       <ExploreLink label="Find markets, perps and earn in Explore" />
     </>
   );
 }
 
-/** One suggestion at a time; safety always ranks first; muted types are skipped. */
-function useTopSuggestion(data: Portfolio): Suggestion | undefined {
-  const isMuted = useAppStore((s) => s.isSuggestionMuted);
-  useAppStore((s) => s.dismissedSuggestions); // re-render when one is muted
-  return data.suggestions
-    .filter((s) => s.kind === "safety" || !isMuted(s.type))
-    .sort((a, b) => Number(b.kind === "safety") - Number(a.kind === "safety"))[0];
+/** The suggestion slot: one card, the top-ranked rule (see lib/suggestions.ts). Never above holdings. */
+function HomeSuggestion({ data }: { data: Portfolio }) {
+  const router = useRouter();
+  const { top } = useSuggestions(data);
+  const dismissSuggestion = useAppStore((s) => s.dismissSuggestion);
+  if (!top) return null;
+  return (
+    <SuggestionCard
+      key={top.id}
+      suggestion={top}
+      onReview={() => router.push(top.href, { scroll: false })}
+      onNotNow={() => dismissSuggestion(top.type)}
+    />
+  );
 }
 
 // ---------- Trader ----------
@@ -400,6 +424,10 @@ function TraderHome({ data, balance }: HomeProps) {
           </ul>
         </section>
       )}
+
+      <HomeSuggestion data={data} />
+
+      <ExploreLink label="Find markets, traders and earn in Explore" />
 
       <AddMarginSheet
         position={marginFor}

@@ -87,7 +87,7 @@ export function ActionMenu({ inSheet = false }: ActionMenuProps) {
             : "sr-only"
         }
       >
-        {notice && <CheckIcon size={16} strokeWidth={2.25} className="mt-0.5 shrink-0 text-gain" />}
+        {notice && <CheckIcon size={16} strokeWidth={2.25} className="mt-1 shrink-0 text-gain" />}
         {notice}
       </p>
 

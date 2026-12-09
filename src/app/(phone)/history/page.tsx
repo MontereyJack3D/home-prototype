@@ -1,10 +1,13 @@
-import { ScreenHeader, Placeholder } from "@/components/ui/ScreenHeader";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { HistoryList } from "@/components/history/HistoryList";
 
 export default function HistoryPage() {
   return (
     <>
       <ScreenHeader title="History" />
-      <Placeholder>Your transactions will show here.</Placeholder>
+      <main className="px-4 pt-2 pb-8">
+        <HistoryList />
+      </main>
     </>
   );
 }

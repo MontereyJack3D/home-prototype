@@ -155,11 +155,11 @@ export function SaveFlow() {
                   <span aria-live="off">{apy.toFixed(2)}% APY</span>
                 </span>
               }
-              note="Variable. It changes with market rates and can go down."
+              note="APY is the yearly rate, with earnings added in. It changes with market rates and can go down."
             />
           </ReviewCard>
 
-          <ul className="space-y-1.5 text-xs text-muted">
+          <ul className="space-y-2 text-xs text-muted">
             <li>mUSD is a digital dollar. It is not a bank account and is not insured.</li>
             <li>The rate is not guaranteed. You can take your money out any time.</li>
             <li>Card and Apple Pay purchases are handled by a payment partner.</li>

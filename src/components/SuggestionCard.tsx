@@ -1,5 +1,5 @@
 import type { Suggestion } from "@/data/mock";
-import { BridgeIcon, CandlesIcon, CheckIcon, ShieldIcon, SwapIcon } from "@/components/icons";
+import { BridgeIcon, CandlesIcon, CheckIcon, InfoIcon, SavingsIcon, ShieldIcon, SwapIcon } from "@/components/icons";
 
 export type SuggestionCardProps = {
   suggestion: Suggestion;
@@ -15,6 +15,8 @@ const KIND = {
   bridge: { label: "This is a bridge", Icon: BridgeIcon, cls: "text-accent bg-accent/10" },
   leverage: { label: "Uses leverage", Icon: CandlesIcon, cls: "text-warning bg-warning/10" },
   setup: { label: "Setup", Icon: CheckIcon, cls: "text-gain bg-gain/10" },
+  stake: { label: "This is staking", Icon: SavingsIcon, cls: "text-accent bg-accent/10" },
+  general: { label: "Suggestion", Icon: InfoIcon, cls: "text-secondary bg-raised" },
 } as const;
 
 /** One suggestion at a time, never above holdings. */
@@ -28,7 +30,7 @@ export function SuggestionCard({ suggestion: s, onReview, onNotNow }: Suggestion
       aria-label={`Suggestion: ${s.title}`}
       className={`rounded-card border p-4 ${safety ? "border-loss/40 bg-loss/5" : "border-border bg-surface"}`}
     >
-      <span className={`inline-flex items-center gap-1.5 rounded-pill px-2 py-1 text-xs font-medium ${k.cls}`}>
+      <span className={`inline-flex items-center gap-2 rounded-pill px-2 py-1 text-xs font-medium ${k.cls}`}>
         <Icon size={12} strokeWidth={2.25} />
         {k.label}
       </span>

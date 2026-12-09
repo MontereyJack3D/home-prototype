@@ -78,11 +78,13 @@ export type PendingTx = {
   startOnHome?: boolean;
 };
 
+/** What a suggestion card renders. Built by the ranker in lib/suggestions.ts. */
 export type Suggestion = {
   id: string;
   /** Muting key for "Not now". */
   type: string;
-  kind: "safety" | "swap" | "bridge" | "leverage" | "setup";
+  /** Drives the card's plain label: "This is a swap", "Uses leverage" and so on. */
+  kind: "safety" | "swap" | "bridge" | "leverage" | "setup" | "stake" | "general";
   title: string;
   body: string;
   cta: string;
@@ -100,9 +102,69 @@ export type ChecklistItem = {
   done: boolean;
 };
 
+export type TxKind = "receive" | "send" | "buy" | "swap" | "bridge" | "predict" | "payout" | "perp" | "deposit";
+
+export type Transaction = {
+  id: string;
+  kind: TxKind;
+  title: string;
+  detail: string;
+  amountUsd: number;
+  /** in: money arrived (+, green). out: money left (-). move: swaps and bridges, no sign. */
+  direction: "in" | "out" | "move";
+  /** Minutes before the portfolio loaded. History groups by day from this. */
+  minsAgo: number;
+  failed?: boolean;
+};
+
+export type NoticeKind = "incoming" | "position" | "resolved";
+
+export type Notice = {
+  id: string;
+  kind: NoticeKind;
+  title: string;
+  body: string;
+  minsAgo: number;
+  unread: boolean;
+  href?: string;
+};
+
+/** Account facts the suggestion rules read that Home does not show directly. */
+export type Signals = {
+  recoveryPhraseBackedUp: boolean;
+  /** Token approvals to unverified or flagged contracts. */
+  riskyApprovals: { spender: string; token: string }[];
+  /** Transactions the user has made (not received). */
+  txCount: number;
+  /** Networks this account normally uses. Funds elsewhere are "unexpected". */
+  usualNetworks: string[];
+  /** Predictions that resolved in the user's favour and are waiting to be claimed. */
+  claimable: { market: string; payoutUsd: number }[];
+  stakesEth: boolean;
+  hasCard: boolean;
+  postsTrades: boolean;
+  /** Perp position ids with a stop loss set. */
+  stopLossOn: string[];
+};
+
+export const DEFAULT_SIGNALS: Signals = {
+  recoveryPhraseBackedUp: true,
+  riskyApprovals: [],
+  txCount: 0,
+  usualNetworks: ["Network A"],
+  claimable: [],
+  stakesEth: false,
+  hasCard: false,
+  postsTrades: false,
+  stopLossOn: [],
+};
+
 export type MockAccount = {
   accountName: string;
-  unreadNotifications: number;
+  /** Bell count = unread notices the user has not opened yet. */
+  notifications: Notice[];
+  /** Completed transactions, newest first. Pending ones come from the store. */
+  transactions: Transaction[];
   /** Stated figures from the brief. The balance service checks its derived totals against these. */
   stated: {
     totalUsd: number;
@@ -116,7 +178,8 @@ export type MockAccount = {
   perps: PerpsAccount | null;
   watchlist: WatchItem[];
   pendingTx: PendingTx | null;
-  suggestions: Suggestion[];
+  /** Read by the suggestion rules. Missing fields fall back to DEFAULT_SIGNALS. */
+  signals?: Partial<Signals>;
   incident: Incident | null;
   checklist: ChecklistItem[] | null;
   usage: UsageCounts;
@@ -126,7 +189,45 @@ export type MockAccount = {
 
 const holder: MockAccount = {
   accountName: "Account 1",
-  unreadNotifications: 2,
+  notifications: [
+    {
+      id: "n-h-eth-in",
+      kind: "incoming",
+      title: "You received 0.00134 ETH",
+      body: "$1.93 arrived on Network B. It's already counted in your ETH total.",
+      minsAgo: 120,
+      unread: true,
+      href: "/token/eth",
+    },
+    {
+      id: "n-h-arsenal",
+      kind: "position",
+      title: "Arsenal win EPL 2027 dipped to 70%",
+      body: "Your Yes position is down $1.20 today.",
+      minsAgo: 300,
+      unread: true,
+    },
+    {
+      id: "n-h-chiefs",
+      kind: "resolved",
+      title: "Resolved: Chiefs win AFC West",
+      body: "You won $18.40. It was paid to your balance automatically.",
+      minsAgo: 3 * 1440 + 200,
+      unread: false,
+      href: "/history",
+    },
+  ],
+  transactions: [
+    { id: "t-h-1", kind: "receive", title: "Received ETH", detail: "0.00134 ETH · Network B", amountUsd: 1.93, direction: "in", minsAgo: 120 },
+    { id: "t-h-2", kind: "predict", title: "Bought Yes · 49ers win 2027 title", detail: "245 shares at 24¢", amountUsd: 58.9, direction: "out", minsAgo: 1440 + 95 },
+    { id: "t-h-3", kind: "swap", title: "Swapped USDC for DAI", detail: "Network A", amountUsd: 1.27, direction: "move", minsAgo: 1440 + 400 },
+    { id: "t-h-4", kind: "payout", title: "Prediction paid out", detail: "Chiefs win AFC West", amountUsd: 18.4, direction: "in", minsAgo: 3 * 1440 + 200 },
+    { id: "t-h-5", kind: "buy", title: "Bought ETH", detail: "Apple Pay · Network A", amountUsd: 5.0, direction: "in", minsAgo: 3 * 1440 + 610 },
+    { id: "t-h-6", kind: "bridge", title: "Bridged ETH", detail: "Network A to Network B", amountUsd: 2.0, direction: "move", minsAgo: 4 * 1440 + 30 },
+    { id: "t-h-7", kind: "swap", title: "Swap failed", detail: "Price moved too far. No funds left your wallet.", amountUsd: 10.0, direction: "move", minsAgo: 5 * 1440 + 90, failed: true },
+    { id: "t-h-8", kind: "send", title: "Sent USDC", detail: "To 0x8f3c…a21c · Network A", amountUsd: 20.0, direction: "out", minsAgo: 6 * 1440 + 15 },
+    { id: "t-h-9", kind: "receive", title: "Received USDC", detail: "From an exchange · Network A", amountUsd: 150.0, direction: "in", minsAgo: 7 * 1440 + 300 },
+  ],
   stated: {
     totalUsd: 133.94,
     todayChangeUsd: -0.1,
@@ -161,16 +262,10 @@ const holder: MockAccount = {
   perps: null,
   watchlist: [],
   pendingTx: { id: "tx-arsenal", label: "Buying Yes · Arsenal", status: "pending" },
-  suggestions: [
-    {
-      id: "s-dai-musd",
-      type: "idle-stable-to-musd",
-      kind: "swap",
-      title: "Your $1.27 DAI is sitting idle",
-      body: "Swap it to mUSD to earn in your Money account. This is a swap, so the rate and a small fee apply.",
-      cta: "Review swap",
-    },
-  ],
+  signals: {
+    txCount: 23,
+    usualNetworks: ["Network A", "Network B"],
+  },
   incident: null,
   checklist: null,
   usage: { buy: 6, predict: 9, swap: 4, send: 3, receive: 1 },
@@ -178,7 +273,72 @@ const holder: MockAccount = {
 
 const trader: MockAccount = {
   accountName: "Trading",
-  unreadNotifications: 5,
+  notifications: [
+    {
+      id: "n-t-liq",
+      kind: "position",
+      title: "ETH short is near liquidation",
+      body: "ETH is within 6% of your $1,520 liquidation price. Add margin or reduce the position.",
+      minsAgo: 5,
+      unread: true,
+      href: "/home",
+    },
+    {
+      id: "n-t-usdc-in",
+      kind: "incoming",
+      title: "You received 62 USDC on Network C",
+      body: "$62.00 arrived. You don't usually use Network C, so it isn't usable as margin yet.",
+      minsAgo: 40,
+      unread: true,
+      href: "/token/usdc",
+    },
+    {
+      id: "n-t-btc",
+      kind: "position",
+      title: "BTC long is up $72.10",
+      body: "BTC is at $48,237.49, up 1.54% today.",
+      minsAgo: 180,
+      unread: true,
+    },
+    {
+      id: "n-t-lakers",
+      kind: "resolved",
+      title: "Resolved: Lakers beat Celtics",
+      body: "You won $54.00. It was paid to your balance automatically.",
+      minsAgo: 2 * 1440 + 60,
+      unread: true,
+      href: "/history",
+    },
+    {
+      id: "n-t-eth-in",
+      kind: "incoming",
+      title: "You received 0.2 ETH",
+      body: "$287.67 arrived on Network A.",
+      minsAgo: 2 * 1440 + 500,
+      unread: true,
+      href: "/token/eth",
+    },
+    {
+      id: "n-t-sol",
+      kind: "position",
+      title: "SOL long closed in profit",
+      body: "Your take profit closed it at $61.90. You made $31.20.",
+      minsAgo: 5 * 1440 + 100,
+      unread: false,
+    },
+  ],
+  transactions: [
+    { id: "t-t-1", kind: "receive", title: "Received USDC", detail: "62.00 USDC · Network C", amountUsd: 62.0, direction: "in", minsAgo: 40 },
+    { id: "t-t-2", kind: "perp", title: "Opened ETH short · 10x", detail: "Size $1,000 · entry $1,392", amountUsd: 100.0, direction: "out", minsAgo: 200 },
+    { id: "t-t-3", kind: "perp", title: "Opened BTC long · 5x", detail: "Size $2,500 · entry $46,900", amountUsd: 500.0, direction: "out", minsAgo: 1440 + 120 },
+    { id: "t-t-4", kind: "predict", title: "Bought Yes · 49ers win 2027 title", detail: "1,050 shares at 24¢", amountUsd: 252.1, direction: "out", minsAgo: 1440 + 420 },
+    { id: "t-t-5", kind: "payout", title: "Prediction paid out", detail: "Lakers beat Celtics", amountUsd: 54.0, direction: "in", minsAgo: 2 * 1440 + 60 },
+    { id: "t-t-6", kind: "receive", title: "Received ETH", detail: "0.2 ETH · Network A", amountUsd: 287.67, direction: "in", minsAgo: 2 * 1440 + 500 },
+    { id: "t-t-7", kind: "swap", title: "Swapped USDC for SOL", detail: "Network A", amountUsd: 84.3, direction: "move", minsAgo: 3 * 1440 + 45 },
+    { id: "t-t-8", kind: "bridge", title: "Bridged USDC", detail: "Network A to Network B", amountUsd: 150.0, direction: "move", minsAgo: 4 * 1440 + 310 },
+    { id: "t-t-9", kind: "perp", title: "Closed SOL long · 3x", detail: "Take profit at $61.90 · made $31.20", amountUsd: 231.2, direction: "in", minsAgo: 5 * 1440 + 100 },
+    { id: "t-t-10", kind: "deposit", title: "Deposited to perps account", detail: "From USDC · Network A", amountUsd: 3000.0, direction: "move", minsAgo: 6 * 1440 + 200 },
+  ],
   stated: {
     totalUsd: 4812.4,
     todayChangeUsd: 126.3,
@@ -240,16 +400,13 @@ const trader: MockAccount = {
     { ticker: "SOL", priceUsd: 60.31, changePct: 1.7 },
   ],
   pendingTx: null,
-  suggestions: [
-    {
-      id: "s-eth-liq",
-      type: "near-liquidation",
-      kind: "safety",
-      title: "Your ETH short is close to liquidation",
-      body: "ETH is within 6% of your $1,520 liquidation price. Add margin or reduce the position to lower the risk.",
-      cta: "Manage position",
-    },
-  ],
+  signals: {
+    txCount: 412,
+    // Old unlimited approval: makes "Revoke risky approvals" the Trader's top suggestion.
+    riskyApprovals: [{ spender: "0x4c1d…9e07 (unverified)", token: "USDC" }],
+    usualNetworks: ["Network A", "Network B"],
+    stopLossOn: ["perp-btc"],
+  },
   incident: {
     id: "inc-perps-deposits",
     severity: "incident",
@@ -262,14 +419,15 @@ const trader: MockAccount = {
 
 const fresh: MockAccount = {
   accountName: "Account 1",
-  unreadNotifications: 1,
+  notifications: [],
+  transactions: [],
   stated: { totalUsd: 0, todayChangeUsd: 0, todayChangePct: 0, tokensUsd: 0 },
   tokens: [],
   predictions: [],
   perps: null,
   watchlist: [],
   pendingTx: null,
-  suggestions: [],
+  signals: { txCount: 0 },
   incident: null,
   checklist: [
     { id: "backup", label: "Back up your wallet", done: true },

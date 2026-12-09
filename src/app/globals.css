@@ -18,6 +18,8 @@
   --color-gain: #4ade80;
   --color-loss: #f87171;
   --color-warning: #fbbf24;
+  /* Demo annotations only (Before view callouts). Not part of the product palette. */
+  --color-callout: #fb923c;
 
   /* Type: Inter for body, Space Grotesk for balances and headings */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
