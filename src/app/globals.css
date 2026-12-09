@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+  Design tokens from SPEC.md.
+  Tailwind v4 is configured in CSS: everything in @theme becomes a utility
+  (bg-surface, text-secondary, border-border, rounded-card, font-display...).
+*/
+@theme {
+  /* Color */
+  --color-bg: #000000;
+  --color-surface: #111216;
+  --color-raised: #17181c;
+  --color-border: #2a2d35;
+  --color-fg: #f2f3f5;
+  --color-secondary: #b4b9c2;
+  --color-muted: #9aa0aa;
+  --color-accent: #7aa7ff;
+  --color-gain: #4ade80;
+  --color-loss: #f87171;
+  --color-warning: #fbbf24;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Type: Inter for body, Space Grotesk for balances and headings */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* Radius */
+  --radius-card: 14px;
+  --radius-pill: 28px;
+
+  /* Spacing stays on Tailwind's default 4px grid (p-1 = 4px, p-4 = 16px) */
+  --spacing: 4px;
+
+  /* Motion */
+  --animate-sheet-in: sheet-in 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-fade-in: fade-in 200ms ease-out;
+  @keyframes sheet-in {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
   }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* Touch target minimum */
+  --size-tap: 44px;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hide scrollbars inside the phone screen but keep scrolling */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

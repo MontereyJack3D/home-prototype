@@ -1,0 +1,49 @@
+# Home Redesign Prototype Spec
+
+## Purpose
+A clickable mobile prototype for a Staff PM interview. It shows a redesigned crypto wallet Home screen that changes by user state. It is a concept, not a clone: use a neutral dark style, no MetaMask fox, logo or brand colors.
+
+## Principles
+1. Simplify: Home has at most 5 sections, each with one job.
+2. Personalize by state: New, Holder and Trader each get different defaults.
+3. One home per thing: no feature appears in more than one place; one action system.
+4. Streamline: positions and the next action within one scroll; status appears only when it matters.
+
+## Users (switchable in a demo control panel)
+- New: empty wallet, first session.
+- Holder: $133.94 total. Predictions $111.50 (83%), Tokens $22.44 (17%).
+- Trader: $4,812.40 total, open perps and a prediction.
+
+## Layout rules
+- Header: account switcher (left); History (clock), Notifications (bell with count), Menu (right). All icon buttons 44px.
+- Balance: large number, today's change formatted to 2 decimals ("-$0.10 (-0.07%) today"), then a freshness line "Updated 12s ago". Tap the balance to hide amounts (privacy mode). Pull to refresh.
+- System banner (above balance): ONLY for safety alerts and live incidents. Never promos.
+- Pending pill (below balance): only while a transaction is in flight; it disappears on confirm.
+- Shortcut row: 4 buttons, picked from the + menu. Defaults: New and Holder = Buy, Swap, Send, Receive. Trader = Perps, Predict, Swap, Send. Users can pin their own.
+- Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"), one suggestion card, link to Explore.
+- Bottom nav: Home, Explore, Money, Social, plus a floating + button that opens the full action menu.
+- Not on Home: perps or prediction market cards, top traders, default watchlist, NFTs grid, promo banners, Earn pitches other than one suggestion.
+
+## + menu (bottom sheet, searchable)
+- Move money: Buy (card, bank or Apple Pay), Sell (cash out to bank or card, any token, any network), Send, Receive, Bridge.
+- Trade: Swap, Perps, Predictions, Copy a trader.
+- Earn: Add to Money account.
+- Tools: Scan QR, Batch sell, Import token or NFT.
+Each row shows "Shortcut" if it is in the row, else "Pin".
+
+## Token drawer (bottom sheet)
+Opens from a grouped token row. Shows total, "Spendable anywhere" box (send or swap the full balance on any network; MetaMask bridges and swaps behind the scenes), Send / Swap / Sell to cash, a by-network breakdown with amounts and share, and a short "How a cross-network send works" note.
+
+## Suggestion slot
+One card at a time, never above holdings. "Not now" mutes that type for 14 days. The card says plainly if the action is a swap, bridge or leverage. Safety suggestions always rank first.
+
+## Design tokens
+- Background #000000, surface #111216, raised #17181C, border #2A2D35
+- Text #F2F3F5, secondary #B4B9C2, muted #9AA0AA
+- Accent #7AA7FF, gain #4ADE80, loss #F87171, warning #FBBF24
+- Fonts: Inter (body), Space Grotesk (balances and headings)
+- Radius: 14px cards, 28px nav pill; spacing on a 4px grid
+- Body text contrast at least 4.5:1; all touch targets at least 44px
+
+## Copy rules
+Plain language, no jargon in first-session screens, no em dashes anywhere.

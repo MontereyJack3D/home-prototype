@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Home Redesign Prototype
 
-## Getting Started
+A clickable mobile prototype of a redesigned crypto wallet Home screen that changes by user state (New, Holder, Trader). It is a concept with a neutral dark style. See [SPEC.md](SPEC.md) for the full spec.
 
-First, run the development server:
+## Run it
+
+Needs Node 20 or later.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. It goes straight to `/home`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Desktop:** the app sits in a centered 390x844 phone frame. On wide screens (1024px and up) a **Demo controls** panel on the right switches the user state and holds the before / after toggle.
+- **Phone:** open the same URL on your phone (same Wi-Fi, use your computer's local IP, for example `http://192.168.1.20:3000`). It renders full screen with no frame.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Other scripts:
 
-## Learn More
+```bash
+npm run build   # production build
+npm start       # serve the production build
+npm run lint
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Routes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | What it is |
+| --- | --- |
+| `/home` | The redesigned Home |
+| `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
+| `/token/[symbol]` | Token drawer content (any token in the mock data) |
+| `/onboarding/save` | First-run flow: save |
+| `/onboarding/trade` | First-run flow: trade |
+| `/onboarding/predict` | First-run flow: predict |
+| `/history` | Transaction history |
+| `/components` | Review page: every component in every state (full width, no phone frame) |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Where things live
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/app/globals.css`: design tokens from SPEC.md in Tailwind v4's `@theme` block (Tailwind v4 is configured in CSS, so this is the Tailwind config). Use them as `bg-surface`, `text-secondary`, `border-border`, `text-gain`, `rounded-card`, `rounded-pill`, `font-display`.
+- `src/app/layout.tsx`: loads Inter and Space Grotesk with `next/font`.
+- `src/app/(phone)/`: every prototype screen. Its layout adds the phone frame and demo controls. `/components` sits outside it so the review page uses the full window.
+- `src/components/`: reusable components, one per file: `Header`, `BalanceBlock`, `SystemBanner`, `PendingPill`, `ShortcutRow`, `SectionHeader`, `PositionCard`, `TokenRow`, `SuggestionCard`, `BottomNav`, `BottomSheet`. They take props and hold no app state, so the review page can show any state.
+- `src/components/icons.tsx`: inline stroke SVG icons on a 24px grid. No emoji or icon fonts.
+- `src/lib/store.ts`: Zustand store with `userState`, `privacyMode`, `pinnedShortcuts`, `dismissedSuggestions`, `pendingTx` (plus `showBefore` for the demo toggle).
+- `src/lib/actions.ts`: the single action list used by both the + menu and the shortcut row, with per-state default shortcuts.
+- `src/data/mock.ts`: typed mock data for New, Holder and Trader.
+- `src/lib/balanceService.ts`: fake balance service. Every screen reads money from `usePortfolio()`, which derives totals from line items and simulates a 600ms load (skeletons show meanwhile, never $0).
+- `src/lib/format.ts`: number formatting.
+- `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.
