@@ -12,7 +12,7 @@ Only people with this link can open it. Without the `_vercel_share` part, Vercel
 
 1. In Demo controls, pick **New**. On Home, tap **Predict**, pick a market and a stake, buy Yes, then tap **Go to Home**.
 2. Pick **Holder** in Demo controls to show a funded Home: balance, the 4 shortcuts, and only what this person holds.
-3. Tap a token row to open its drawer (balance by network, Send), close it, then tap **+** for the full action menu.
+3. Tap the chevron on Ethereum to show its networks in place, tap the row for the token page (chart, actions, Buy), go back, then tap **+** for the full action menu.
 4. Pick **Trader** to show the same Home rebuilt around open positions, P&L and the safety banner.
 5. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
 
@@ -45,7 +45,9 @@ npm run lint
 | `/home` | The redesigned Home. Layout changes with the user state (New, Holder, Trader). Pull down to refresh, tap the balance to hide amounts |
 | `/explore` | Placeholder. Markets, perps and earn live here, not on Home |
 | `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
-| `/token/[symbol]` | Token drawer: total, spendable anywhere, by-network split and a mocked cross-network Send flow. Opens as a sheet from a token row on Home; a direct load shows it as a page |
+| `/token/[symbol]` | Token page: chart, context-sensitive actions, balance by network, activity, market facts, Buy in a sticky footer. Send opens the mocked cross-network Send flow in a sheet |
+| `/buy` | Buy: pick a token, then amount and payment method. `/buy?token=eth` skips the picker |
+| `/receive` | Receive: address per network with Copy and QR. `/receive?token=eth` shows only that token's networks |
 | `/onboarding/save` | First-run flow: save |
 | `/onboarding/trade` | First-run flow: trade |
 | `/onboarding/predict` | First-run flow: predict |
@@ -67,5 +69,6 @@ npm run lint
 - `src/components/home/BeforeHome.tsx` and `src/lib/beforeProblems.ts`: the annotated Before view shown when Demo controls is set to Before.
 - `src/components/history/HistoryList.tsx`, `src/components/home/NotificationsSheet.tsx`: History (clock) and Notifications (bell).
 - `src/lib/suggestions.ts`: rule-based suggestion ranker. Each rule has states, a trigger over mock data, copy, CTA, type (safety or growth) and a metric. Home shows the top one; Demo controls > Suggestions lists every rule and can force one.
+- `src/lib/market.ts`: sample prices, chart series, market facts, receive addresses and buy quotes for every token, held or not.
 - `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, bridge the rest) and the one all-in, worst-case fee.
 - `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.

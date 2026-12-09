@@ -20,7 +20,7 @@ A clickable mobile prototype for a Staff PM interview. It shows a redesigned cry
 - System banner (above balance): ONLY for safety alerts and live incidents. Never promos.
 - Pending pill (below balance): only while a transaction is in flight; it disappears on confirm.
 - Shortcut row: 4 buttons, picked from the + menu. Defaults: New and Holder = Buy, Swap, Send, Receive. Trader = Perps, Predict, Swap, Send. Users can pin their own.
-- Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"), one suggestion card, link to Explore.
+- Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"; a chevron on grouped rows shows or hides the by-network split in place, and tapping the row opens the token page), one suggestion card, link to Explore.
 - Bottom nav: Home, Explore, Money, Social, plus a floating + button that opens the full action menu.
 - Not on Home: perps or prediction market cards, top traders, default watchlist, NFTs grid, promo banners, Earn pitches other than one suggestion.
 
@@ -31,8 +31,12 @@ A clickable mobile prototype for a Staff PM interview. It shows a redesigned cry
 - Tools: Scan QR, Batch sell, Import token or NFT.
 Each row shows "Shortcut" if it is in the row, else "Pin".
 
-## Token drawer (bottom sheet)
-Opens from a grouped token row. Shows total, "Spendable anywhere" box (send or swap the full balance on any network; MetaMask bridges and swaps behind the scenes), Send / Swap / Sell to cash, a by-network breakdown with amounts and share, and a short "How a cross-network send works" note.
+## Token page
+Opens from any token row. Price with change for the chosen range, a chart (1H, 1D, 1W, 1M, 1Y, drag to read a price), action tiles picked for the person and token (Trader on a perps market: Long, Short, Swap, Send; stablecoins: Send, Earn, Swap, Receive; everyone else: Swap, Send, Receive, More; unfunded: Receive, More), then Your balance with the by-network split and the "Spendable anywhere" box, recent activity for that token, and market facts. A sticky footer always has Buy as the main button, with Sell beside it and "Your position" above when the token is held. Send opens the cross-network send flow in a sheet.
+
+## Buy and Receive
+- Buy: from a token page it opens on the amount for that token. From a generic entry point (Add funds, shortcut, + menu) it asks which token first. Amount with quick picks, Pay with sheet (Apple Pay, Card, Bank), network choice, and a quote before paying. A New wallet's first purchase counts as its first move.
+- Receive: one row per network with the address, Copy and QR. Networks that share an address say so. From a token page it lists only that token's networks.
 
 ## Suggestion slot
 One card at a time, never above holdings. "Not now" mutes that type for 14 days. The card says plainly if the action is a swap, bridge or leverage. Safety suggestions always rank first.

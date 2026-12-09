@@ -1,0 +1,401 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import type { Token, Transaction, UserState } from "@/data/mock";
+import { usePortfolio, type Portfolio } from "@/lib/balanceService";
+import { useAppStore } from "@/lib/store";
+import { formatPrice, formatUsd, pnlColor } from "@/lib/format";
+import {
+  compactNumber,
+  compactUsd,
+  formatTokenQty,
+  marketBySymbol,
+  RANGE_LABEL,
+  type MarketInfo,
+  type Range,
+} from "@/lib/market";
+import { maxSendable, networkAmounts, totalQty, unitPrice } from "@/lib/sendRoute";
+import { atFrom, dayLabel } from "@/lib/timeline";
+import { shares } from "@/components/AllocationBar";
+import { HIDDEN } from "@/components/BalanceBlock";
+import { BottomSheet } from "@/components/BottomSheet";
+import { TokenAvatar } from "@/components/TokenRow";
+import { BackHeader } from "@/components/ui/BackHeader";
+import { Skeleton, SkeletonRow } from "@/components/ui/Skeleton";
+import { PriceChart } from "@/components/token/PriceChart";
+import { SendFlow } from "@/components/token/SendFlow";
+import {
+  GlobeIcon,
+  MoreIcon,
+  ReceiveIcon,
+  SavingsIcon,
+  SendIcon,
+  StarIcon,
+  SwapIcon,
+  TrendDownIcon,
+  TrendUpIcon,
+  type IconComponent,
+} from "@/components/icons";
+
+// ---------- Context-sensitive actions ----------
+
+type TileId = "long" | "short" | "swap" | "send" | "receive" | "money" | "more";
+
+const TILE: Record<TileId, { label: string; Icon: IconComponent }> = {
+  long: { label: "Long", Icon: TrendUpIcon },
+  short: { label: "Short", Icon: TrendDownIcon },
+  swap: { label: "Swap", Icon: SwapIcon },
+  send: { label: "Send", Icon: SendIcon },
+  receive: { label: "Receive", Icon: ReceiveIcon },
+  money: { label: "Earn", Icon: SavingsIcon },
+  more: { label: "More", Icon: MoreIcon },
+};
+
+/**
+ * The action tiles under the chart, picked for this person and this token.
+ * Buy is never a tile: it is the main button in the footer, for everyone.
+ * Sell sits next to it only when there is something to sell.
+ */
+export function pickTiles(state: UserState, held: boolean, funded: boolean, m: MarketInfo): TileId[] {
+  if (!funded) return ["receive", "more"];
+  if (state === "trader" && m.perps) return held ? ["long", "short", "swap", "send"] : ["long", "short", "swap", "receive"];
+  if (m.stable) return held ? ["send", "money", "swap", "receive"] : ["receive", "money", "swap"];
+  return held ? ["swap", "send", "receive", "more"] : ["swap", "receive", "more"];
+}
+
+/** Tokens without a per-network breakdown are on their default network. */
+function withNetworks(t: Token, m: MarketInfo): Token {
+  if (t.networks?.length) return t;
+  const qty = t.valueUsd / m.priceUsd;
+  return { ...t, networks: [{ network: m.networks[0], valueUsd: t.valueUsd, amount: qty.toFixed(m.priceUsd >= 1000 ? 5 : 2) }] };
+}
+
+const mentions = (tx: Transaction, ticker: string) =>
+  new RegExp(`\\b${ticker}\\b`, "i").test(`${tx.title} ${tx.detail}`);
+
+// ---------- Screen ----------
+
+export function TokenScreen({ symbol }: { symbol: string }) {
+  const m = marketBySymbol(symbol);
+  const { data, loading } = usePortfolio();
+  const router = useRouter();
+  const privacy = useAppStore((s) => s.privacyMode);
+  const [range, setRange] = useState<Range>("1D");
+  const [scrub, setScrub] = useState<{ price: number; label: string } | null>(null);
+  const [watching, setWatching] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (!m) {
+    return (
+      <>
+        <BackHeader title={symbol.toUpperCase()} />
+        <p className="px-4 py-6 text-sm text-secondary">There is no sample data for this token.</p>
+      </>
+    );
+  }
+
+  const token = data?.tokens.find((t) => t.symbol === symbol);
+  const held = !!token;
+  const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
+  const pct = m.changePct[range];
+  const changeUsd = m.priceUsd - m.priceUsd / (1 + pct / 100);
+  const sign = pct > 0 ? "+" : pct < 0 ? "-" : "";
+
+  const tiles = data ? pickTiles(data.userState, held, data.totals.totalUsd > 0, m) : [];
+
+  const run = (id: TileId) => {
+    setNotice(null);
+    if (id === "send" && token) return setSending(true);
+    if (id === "receive") return router.push(`/receive?token=${m.symbol}`);
+    if (id === "more") return router.push("/actions", { scroll: false });
+    const what = { long: "Opening a long", short: "Opening a short", swap: "Swap", money: "Moving to Money" }[id as "long"];
+    setNotice(`${what} is not part of this prototype. Buy, Send and Receive are.`);
+  };
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <BackHeader
+        title={
+          <span className="flex items-center gap-2">
+            <TokenAvatar symbol={m.symbol} ticker={m.ticker} size={28} />
+            {m.name}
+          </span>
+        }
+        right={
+          <button
+            type="button"
+            onClick={() => setWatching((w) => !w)}
+            aria-pressed={watching}
+            aria-label={watching ? `Remove ${m.ticker} from watchlist` : `Add ${m.ticker} to watchlist`}
+            className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-secondary hover:bg-raised hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <StarIcon size={20} className={watching ? "fill-current text-warning" : ""} />
+          </button>
+        }
+      />
+
+      <main className="flex flex-1 flex-col gap-6 px-4 pb-6">
+        <section aria-label="Price">
+          <p className="text-sm text-muted">{m.ticker}</p>
+          <p className="font-display text-4xl font-semibold tracking-tight tabular-nums">
+            {formatUsd(scrub?.price ?? m.priceUsd)}
+          </p>
+          <p aria-live="polite" className="mt-1 text-sm">
+            {scrub ? (
+              <span className="text-muted">{scrub.label}</span>
+            ) : m.stable ? (
+              <span className="text-muted">Aims to stay worth $1.00</span>
+            ) : (
+              <>
+                <span className={m.stable ? "text-muted" : pnlColor(pct)}>
+                  {sign}
+                  {formatPrice(Math.abs(changeUsd))} ({sign}
+                  {Math.abs(pct).toFixed(2)}%)
+                </span>{" "}
+                <span className="text-muted">{RANGE_LABEL[range]}</span>
+              </>
+            )}
+          </p>
+        </section>
+
+        <PriceChart market={m} range={range} onRange={setRange} onScrub={setScrub} />
+
+        {!data ? (
+          <Skeleton className="h-[76px] w-full" />
+        ) : (
+          <div>
+            <nav aria-label={`${m.ticker} actions`} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+              {tiles.map((id) => {
+                const { label, Icon } = TILE[id];
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => run(id)}
+                    className="flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-card border border-border bg-surface text-sm font-medium hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    <Icon size={20} />
+                    {label}
+                  </button>
+                );
+              })}
+            </nav>
+            <p aria-live="polite" className={notice ? "mt-2 text-sm text-muted" : "sr-only"}>
+              {notice}
+            </p>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="space-y-2" aria-busy="true">
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+        ) : (
+          token && <YourBalance token={withNetworks(token, m)} m={m} money={money} privacy={privacy} />
+        )}
+
+        {data && <Activity data={data} m={m} privacy={privacy} />}
+
+        <section aria-labelledby="about-h">
+          <h2 id="about-h" className="font-display text-lg font-semibold">
+            About {m.name}
+          </h2>
+          <p className="mt-1 text-sm text-secondary">{m.about}</p>
+          <dl className="mt-3 divide-y divide-border rounded-card border border-border px-4 text-sm">
+            {[
+              ["Market cap", compactUsd(m.marketCapUsd)],
+              ["Volume, 24 hours", compactUsd(m.volume24hUsd)],
+              ["Circulating supply", `${compactNumber(m.supply)} ${m.ticker}`],
+              ["All-time high", formatPrice(m.athUsd)],
+              ["Networks", m.networks.join(", ")],
+            ].map(([k, v]) => (
+              <div key={k} className="flex min-h-[44px] items-center justify-between gap-4 py-2">
+                <dt className="text-muted">{k}</dt>
+                <dd className="text-right font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-xs text-muted">Sample market data for this prototype.</p>
+        </section>
+      </main>
+
+      <Footer m={m} token={token} loading={loading} money={money} onSell={() => setNotice("Selling to cash is not part of this prototype. Buy, Send and Receive are.")} />
+
+      {token && (
+        <BottomSheet open={sending} onClose={() => setSending(false)} title={`Send ${m.ticker}`} inPhoneFrame>
+          <SendFlow token={withNetworks(token, m)} onClose={() => setSending(false)} />
+        </BottomSheet>
+      )}
+    </div>
+  );
+}
+
+// ---------- Your balance ----------
+
+function YourBalance({
+  token,
+  m,
+  money,
+  privacy,
+}: {
+  token: Token;
+  m: MarketInfo;
+  money: (n: number) => string;
+  privacy: boolean;
+}) {
+  const nets = networkAmounts(token);
+  const multi = nets.length > 1;
+  const pct = shares(nets.map((n) => n.valueUsd));
+  const largest = [...nets].sort((a, b) => b.qty - a.qty)[0];
+  const spendableUsd = largest ? maxSendable(token, largest.network) * unitPrice(token) : token.valueUsd;
+
+  return (
+    <section aria-labelledby="bal-h" className="space-y-3">
+      <h2 id="bal-h" className="font-display text-lg font-semibold">
+        Your balance
+      </h2>
+      <div className="rounded-card border border-border bg-surface">
+        <div className="flex items-center gap-3 p-4">
+          <TokenAvatar symbol={m.symbol} ticker={m.ticker} grouped={multi} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{m.name}</span>
+            <span className="block text-sm text-muted">
+              {privacy ? HIDDEN : formatTokenQty(totalQty(token), m)}
+              {multi && ` · ${nets.length} networks`}
+            </span>
+          </span>
+          <span className="text-right">
+            <span className="block font-display font-semibold">{money(token.valueUsd)}</span>
+            {!m.stable && <span className={`block text-sm ${pnlColor(m.changePct["1D"])}`}>{m.changePct["1D"] > 0 ? "+" : ""}{m.changePct["1D"].toFixed(2)}% today</span>}
+          </span>
+        </div>
+        {multi && (
+          <ul aria-label="By network" className="border-t border-border px-4">
+            {nets.map((n, i) => (
+              <li key={n.network} className="py-3">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span>
+                    <span className="block font-medium">{n.network}</span>
+                    <span className="block text-muted">{privacy ? HIDDEN : `${n.amount} ${m.ticker}`}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block font-display">{money(n.valueUsd)}</span>
+                    <span className="block text-muted">{pct[i]}%</span>
+                  </span>
+                </div>
+                <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-border">
+                  <div className="h-full rounded-full bg-accent" style={{ width: `${pct[i]}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {multi && (
+        <p className="flex gap-3 rounded-card border border-accent/30 bg-accent/10 p-3 text-sm">
+          <GlobeIcon size={18} className="mt-1 shrink-0 text-accent" />
+          <span>
+            <span className="font-semibold">Spendable anywhere:</span> send or swap up to {money(spendableUsd)} on any
+            of these networks. The wallet bridges the rest for you in the same step.
+          </span>
+        </p>
+      )}
+    </section>
+  );
+}
+
+// ---------- Activity ----------
+
+function Activity({ data, m, privacy }: { data: Portfolio; m: MarketInfo; privacy: boolean }) {
+  const txs = data.transactions.filter((t) => mentions(t, m.ticker)).slice(0, 4);
+  if (txs.length === 0) return null;
+  const now = data.loadedAt;
+  return (
+    <section aria-labelledby="act-h">
+      <div className="flex min-h-[44px] items-center justify-between">
+        <h2 id="act-h" className="font-display text-lg font-semibold">
+          {m.ticker} activity
+        </h2>
+        <Link href="/history" className="flex min-h-[44px] items-center text-sm font-medium text-accent">
+          All history
+        </Link>
+      </div>
+      <ul className="divide-y divide-border rounded-card border border-border px-4">
+        {txs.map((t) => {
+          const sign = t.direction === "in" ? "+" : t.direction === "out" ? "-" : "";
+          return (
+            <li key={t.id} className="flex min-h-[56px] items-center gap-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate font-medium ${t.failed ? "text-muted line-through" : ""}`}>{t.title}</span>
+                <span className="block text-sm text-muted">
+                  {dayLabel(atFrom(now, t.minsAgo), now)} · {t.detail}
+                </span>
+              </span>
+              <span className={`font-display ${t.direction === "in" ? "text-gain" : ""}`}>
+                {privacy ? HIDDEN : `${sign}${formatUsd(t.amountUsd)}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+// ---------- Footer ----------
+
+function Footer({
+  m,
+  token,
+  loading,
+  money,
+  onSell,
+}: {
+  m: MarketInfo;
+  token?: Token;
+  loading: boolean;
+  money: (n: number) => string;
+  onSell: () => void;
+}) {
+  const buy = (
+    <Link
+      href={`/buy?token=${m.symbol}`}
+      className="flex min-h-[48px] flex-1 items-center justify-center rounded-pill bg-accent px-4 font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      Buy {m.ticker}
+    </Link>
+  );
+  return (
+    <div className="sticky bottom-0 z-10 border-t border-border bg-bg px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)]">
+      {loading ? (
+        <Skeleton className="h-[48px] w-full" />
+      ) : token ? (
+        <>
+          <p className="mb-2 flex items-center justify-between text-sm">
+            <span className="text-secondary">Your position</span>
+            <span className="font-display font-semibold">{money(token.valueUsd)}</span>
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onSell}
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-pill border border-border px-4 font-semibold hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              Sell
+            </button>
+            {buy}
+          </div>
+        </>
+      ) : (
+        <>
+          {buy}
+          <p className="mt-2 text-center text-xs text-muted">Card, bank or Apple Pay. You see the fee before you pay.</p>
+        </>
+      )}
+    </div>
+  );
+}

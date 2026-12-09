@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Token } from "@/data/mock";
-import { usePortfolio } from "@/lib/balanceService";
 import { useAppStore } from "@/lib/store";
 import { formatUsd } from "@/lib/format";
 import {
@@ -15,215 +14,33 @@ import {
   unitPrice,
   type RouteStep,
 } from "@/lib/sendRoute";
-import { shares } from "@/components/AllocationBar";
-import { HIDDEN } from "@/components/BalanceBlock";
-import {
-  ArrowLeftIcon,
-  BridgeIcon,
-  CashIcon,
-  ChevronRightIcon,
-  GlobeIcon,
-  InfoIcon,
-  SendIcon,
-  SwapIcon,
-} from "@/components/icons";
-import { Skeleton, SkeletonRow } from "@/components/ui/Skeleton";
+import { ArrowLeftIcon, BridgeIcon, ChevronRightIcon } from "@/components/icons";
 
 /** Pending pill for a send resolves after this long. */
 export const SEND_RESOLVES_AFTER_MS = 4_000;
 
 const SAMPLE_RECIPIENT = "0x8f3c9b1e4d2a7c6f0e5b3a9d8c7e6f5a4b3ca21c";
 
-export type TokenDrawerProps = {
-  symbol: string;
-  /** sheet: opened over Home, closes with history back. page: /token/[symbol] loaded directly. */
-  mode: "sheet" | "page";
-};
-
 type Draft = { amount: string; recipient: string; toNetwork: string };
 
 const DEMO_AMOUNT: Record<string, string> = { eth: "0.002", usdc: "100" };
-type Step = "overview" | "send" | "review";
 
-/** Token drawer: total, spendable anywhere, actions, by-network breakdown, and a mocked Send flow. */
-export function TokenDrawer({ symbol, mode }: TokenDrawerProps) {
-  const { data, loading } = usePortfolio();
-  const [step, setStep] = useState<Step>("overview");
-  const [draft, setDraft] = useState<Draft | null>(null);
-
-  if (loading || !data) return <TokenDrawerSkeleton />;
-
-  const token = data.tokens.find((t) => t.symbol === symbol);
-  if (!token) {
-    return (
-      <p className="py-6 text-sm text-secondary">
-        This account does not hold {symbol.toUpperCase()}. Switch user state in Demo controls, or go
-        back to Home.
-      </p>
-    );
-  }
-
-  const startSend = () => {
+/**
+ * Mocked cross-network Send: amount and recipient, then review with the route.
+ * Opened in a sheet from the token page. Confirming goes Home, where the
+ * pending pill shows the send.
+ */
+export function SendFlow({ token, onClose }: { token: Token; onClose: () => void }) {
+  const [step, setStep] = useState<"send" | "review">("send");
+  const [draft, setDraft] = useState<Draft>(() => {
     const nets = networkAmounts(token);
     // Default to the network with the least on it, so the demo shows a bridge step.
     const smallest = [...nets].sort((a, b) => a.qty - b.qty)[0];
-    setDraft(
-      (d) =>
-        d ?? {
-          // Demo defaults that need a bridge to the smallest holding, so the Route step shows.
-          amount: DEMO_AMOUNT[token.symbol] ?? "",
-          recipient: "",
-          toNetwork: smallest?.network ?? "",
-        },
-    );
-    setStep("send");
-  };
+    return { amount: DEMO_AMOUNT[token.symbol] ?? "", recipient: "", toNetwork: smallest?.network ?? "" };
+  });
 
-  if (step === "send" && draft) {
-    return (
-      <SendForm
-        token={token}
-        draft={draft}
-        onChange={setDraft}
-        onBack={() => setStep("overview")}
-        onNext={() => setStep("review")}
-      />
-    );
-  }
-  if (step === "review" && draft) {
-    return <Review token={token} draft={draft} mode={mode} onBack={() => setStep("send")} />;
-  }
-  return <Overview token={token} onSend={startSend} />;
-}
-
-export function TokenDrawerSkeleton() {
-  return (
-    <div className="space-y-4 py-2" aria-busy="true">
-      <Skeleton className="h-10 w-40" />
-      <Skeleton className="h-20 w-full" />
-      <SkeletonRow />
-      <SkeletonRow />
-    </div>
-  );
-}
-
-// ---------- Overview ----------
-
-function Overview({ token, onSend }: { token: Token; onSend: () => void }) {
-  const privacy = useAppStore((s) => s.privacyMode);
-  const [notice, setNotice] = useState<string | null>(null);
-  const nets = networkAmounts(token);
-  const multi = nets.length > 1;
-  const pct = shares(nets.map((n) => n.valueUsd));
-  const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
-
-  const largest = [...nets].sort((a, b) => b.qty - a.qty)[0];
-  const spendableUsd = largest ? maxSendable(token, largest.network) * unitPrice(token) : token.valueUsd;
-
-  const notBuilt = (what: string) => setNotice(`${what} is not part of this prototype. Send is.`);
-
-  return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm text-muted">{token.name}</p>
-        <p className="font-display text-4xl font-semibold tracking-tight">{money(token.valueUsd)}</p>
-        {nets.length > 0 && (
-          <p className="mt-1 text-sm text-secondary">
-            {privacy ? HIDDEN : formatQty(totalQty(token), token)}
-            {multi && <span className="text-muted"> · on {nets.length} networks</span>}
-          </p>
-        )}
-      </div>
-
-      {multi && (
-        <div className="flex gap-3 rounded-card border border-accent/30 bg-accent/10 p-3">
-          <GlobeIcon size={18} className="mt-1 shrink-0 text-accent" />
-          <p className="text-sm text-fg">
-            <span className="font-semibold">Spendable anywhere:</span> send or swap up to{" "}
-            {money(spendableUsd)} on any supported network. You won&apos;t need to bridge first.
-          </p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 gap-2">
-        <ActionButton label="Send" Icon={SendIcon} onClick={onSend} disabled={nets.length === 0} />
-        <ActionButton label="Swap" Icon={SwapIcon} onClick={() => notBuilt("Swap")} />
-        <ActionButton label="Sell to cash" Icon={CashIcon} onClick={() => notBuilt("Selling to cash")} />
-      </div>
-      <p aria-live="polite" className={notice ? "text-sm text-muted" : "sr-only"}>
-        {notice}
-      </p>
-
-      {nets.length > 0 && (
-        <section aria-labelledby="by-net-h">
-          <h3 id="by-net-h" className="mb-2 font-display font-semibold">
-            By network
-          </h3>
-          <ul className="divide-y divide-border rounded-card border border-border bg-raised px-4">
-            {nets.map((n, i) => (
-              <li key={n.network} className="py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span>
-                    <span className="block font-medium">{n.network}</span>
-                    <span className="block text-sm text-muted">
-                      {privacy ? HIDDEN : `${n.amount} ${token.ticker}`}
-                    </span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block font-display">{money(n.valueUsd)}</span>
-                    <span className="block text-sm text-muted">{pct[i]}%</span>
-                  </span>
-                </div>
-                <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-border">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${pct[i]}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {multi && (
-        <section aria-labelledby="how-h" className="flex gap-3 rounded-card border border-border p-3">
-          <InfoIcon size={18} className="mt-1 shrink-0 text-muted" />
-          <div className="text-sm">
-            <h3 id="how-h" className="font-medium text-fg">
-              How a cross-network send works
-            </h3>
-            <p className="mt-1 text-secondary">
-              Pick the network the recipient should get it on. The wallet uses what you already have
-              there first, then bridges the rest in the same send. You see one fee, approve once,
-              and the recipient gets the exact amount.
-            </p>
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
-
-function ActionButton({
-  label,
-  Icon,
-  onClick,
-  disabled,
-}: {
-  label: string;
-  Icon: typeof SendIcon;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex min-h-[64px] flex-col items-center justify-center gap-2 rounded-card border border-border bg-raised text-sm font-medium hover:bg-border/60 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
-    >
-      <Icon size={20} />
-      {label}
-    </button>
-  );
+  if (step === "review") return <Review token={token} draft={draft} onBack={() => setStep("send")} />;
+  return <SendForm token={token} draft={draft} onChange={setDraft} onBack={onClose} onNext={() => setStep("review")} />;
 }
 
 // ---------- Send: amount and recipient ----------
@@ -283,7 +100,7 @@ function SendForm({
       }}
       className="space-y-5"
     >
-      <StepHeader title={`Send ${token.ticker}`} onBack={onBack} />
+      <StepHeader title="Amount and recipient" onBack={onBack} />
 
       <div>
         <label htmlFor="send-amount" className="text-sm font-medium text-secondary">
@@ -405,17 +222,7 @@ function stepText(s: RouteStep, token: Token, to: string) {
   }
 }
 
-function Review({
-  token,
-  draft,
-  mode,
-  onBack,
-}: {
-  token: Token;
-  draft: Draft;
-  mode: "sheet" | "page";
-  onBack: () => void;
-}) {
+function Review({ token, draft, onBack }: { token: Token; draft: Draft; onBack: () => void }) {
   const router = useRouter();
   const startPendingTx = useAppStore((s) => s.startPendingTx);
   const amount = parseFloat(draft.amount) || 0;
@@ -424,13 +231,7 @@ function Review({
 
   const confirm = () => {
     startPendingTx(`Sending ${qty}`, SEND_RESOLVES_AFTER_MS);
-    if (mode === "sheet") {
-      router.back();
-      // Bring the pending pill (under the balance) into view.
-      setTimeout(() => document.querySelector("[data-scroll]")?.scrollTo({ top: 0, behavior: "smooth" }), 50);
-    } else {
-      router.push("/home");
-    }
+    router.push("/home");
   };
 
   return (

@@ -78,3 +78,7 @@ export const LayersIcon = icon("Layers", <><path d="M12 2 2 7l10 5 10-5-10-5Z" /
 export const DownloadIcon = icon("Download", <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />);
 export const ArrowDownIcon = icon("ArrowDown", <path d="M12 5v14M19 12l-7 7-7-7" />);
 export const StarIcon = icon("Star", <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z" />);
+export const TrendUpIcon = icon("TrendUp", <path d="m3 17 6-6 4 4 8-8M15 7h6v6" />);
+export const TrendDownIcon = icon("TrendDown", <path d="m3 7 6 6 4-4 8 8M15 17h6v-6" />);
+export const MoreIcon = icon("More", <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />);
+export const ShareIcon = icon("Share", <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />);

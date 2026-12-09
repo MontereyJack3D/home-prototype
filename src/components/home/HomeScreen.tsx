@@ -8,6 +8,7 @@ import { usePortfolio, useFreshness, type Portfolio } from "@/lib/balanceService
 import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
 import type { Perp } from "@/data/mock";
 import { useSuggestions } from "@/lib/useSuggestions";
+import { actionById, type ActionId } from "@/lib/actions";
 import { NotificationsSheet, useNotificationsSheet, useUnreadCount } from "@/components/home/NotificationsSheet";
 import dynamic from "next/dynamic";
 
@@ -195,15 +196,13 @@ function NewHome({ data, balance }: HomeProps) {
         </p>
         <div className="mt-4 flex flex-col gap-2">
           <Link
-            href="/actions"
-            scroll={false}
+            href="/buy"
             className="flex min-h-[48px] items-center justify-center rounded-pill bg-accent px-4 font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Add funds
           </Link>
           <Link
-            href="/actions"
-            scroll={false}
+            href="/receive"
             className="flex min-h-[48px] items-center justify-center gap-2 rounded-pill border border-border px-4 font-medium hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
           >
             <ReceiveIcon size={18} />
@@ -278,12 +277,23 @@ function NewHome({ data, balance }: HomeProps) {
   );
 }
 
+/** A shortcut tap: count it, then open its screen if this prototype has one. */
+function useRunAction() {
+  const router = useRouter();
+  const recordUse = useAppStore((s) => s.recordUse);
+  return (id: ActionId) => {
+    recordUse(id);
+    const href = actionById(id).href;
+    if (href) router.push(href);
+  };
+}
+
 // ---------- Holder ----------
 
 function HolderHome({ data, balance }: HomeProps) {
   const privacy = useAppStore((s) => s.privacyMode);
   const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
-  const recordUse = useAppStore((s) => s.recordUse);
+  const runShortcut = useRunAction();
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
 
   return (
@@ -291,7 +301,7 @@ function HolderHome({ data, balance }: HomeProps) {
       <div className="pt-2">{balance}</div>
       <Pending />
 
-      <ShortcutRow actions={shortcuts} onSelect={recordUse} caption="Your 4 shortcuts · everything else is in +" />
+      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption="Your 4 shortcuts · everything else is in +" />
 
       {/* Only worth a bar when the money is split. A first purchase is one slice. */}
       {data.totals.predictionsUsd > 0 && data.totals.tokensUsd > 0 && (
@@ -360,7 +370,7 @@ function HomeSuggestion({ data }: { data: Portfolio }) {
 function TraderHome({ data, balance }: HomeProps) {
   const privacy = useAppStore((s) => s.privacyMode);
   const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
-  const recordUse = useAppStore((s) => s.recordUse);
+  const runShortcut = useRunAction();
   const [marginFor, setMarginFor] = useState<Perp | null>(null);
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
   const markPrice = (asset: string) => data.watchlist.find((w) => w.ticker === asset)?.priceUsd;
@@ -372,7 +382,7 @@ function TraderHome({ data, balance }: HomeProps) {
       <div className="pt-2">{balance}</div>
       <Pending />
 
-      <ShortcutRow actions={shortcuts} onSelect={recordUse} caption="Picked for how you trade · change them in +" />
+      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption="Picked for how you trade · change them in +" />
 
       <section aria-labelledby="open-h" className="space-y-2">
         <SectionHeader id="open-h" title="Open positions" value={money(positionsUsd)} />

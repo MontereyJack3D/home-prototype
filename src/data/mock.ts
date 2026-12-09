@@ -7,6 +7,7 @@
  */
 
 import type { ActionId } from "@/lib/actions";
+import { MARKET } from "@/lib/market";
 
 export type UserState = "new" | "holder" | "trader";
 
@@ -443,8 +444,7 @@ export const MOCK: Record<UserState, MockAccount> = {
   trader,
 };
 
-/** Every token symbol that has a /token/[symbol] page, across all states. */
-// Plus "musd": the token a New user's Save first move produces.
+/** Every token symbol that has a /token/[symbol] page: anything held in any state, plus everything with market data. */
 export const ALL_TOKEN_SYMBOLS = Array.from(
-  new Set([...Object.values(MOCK).flatMap((a) => a.tokens.map((t) => t.symbol)), "musd"]),
+  new Set([...Object.values(MOCK).flatMap((a) => a.tokens.map((t) => t.symbol)), ...MARKET.map((m) => m.symbol)]),
 );

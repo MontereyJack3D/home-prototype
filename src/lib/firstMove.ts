@@ -1,5 +1,6 @@
 import type { MockAccount, Prediction, Token } from "@/data/mock";
 import { formatUsd } from "@/lib/format";
+import { buyQuote, marketBySymbol } from "@/lib/market";
 
 /**
  * A new user's first move from onboarding. Completing one turns the New wallet
@@ -13,7 +14,9 @@ export type TradeAsset = "eth" | "sol" | "usdc";
 export type FirstMove =
   | { kind: "save"; amountUsd: number; method: PayMethod; apyPct: number; at: number }
   | { kind: "trade"; amountUsd: number; asset: TradeAsset; at: number }
-  | { kind: "predict"; stakeUsd: number; marketId: MarketId; at: number };
+  | { kind: "predict"; stakeUsd: number; marketId: MarketId; at: number }
+  /** Bought from the Buy flow (Add funds) instead of an onboarding path. */
+  | { kind: "buy"; amountUsd: number; symbol: string; method: PayMethod; network: string; at: number };
 
 // ---------- Save ----------
 
@@ -78,6 +81,8 @@ export function pendingLabel(m: FirstMove): string {
       return `Buying ${formatUsd(m.amountUsd).replace(".00", "")} of mUSD`;
     case "trade":
       return `Swapping ${formatUsd(m.amountUsd).replace(".00", "")} for ${TRADE_ASSETS.find((a) => a.id === m.asset)!.ticker}`;
+    case "buy":
+      return `Buying ${formatUsd(m.amountUsd).replace(".00", "")} of ${marketBySymbol(m.symbol)!.ticker}`;
     case "predict":
       return `Buying Yes · ${MARKETS.find((x) => x.id === m.marketId)!.title.split(" ")[0]}`;
   }
@@ -109,6 +114,18 @@ export function accountFromFirstMove(m: FirstMove): MockAccount {
           valueUsd: q.valueUsd,
           amount: formatAssetQty(q.qty, q.asset.priceUsd, "").trim(),
         },
+      ],
+    });
+  } else if (m.kind === "buy") {
+    const mk = marketBySymbol(m.symbol)!;
+    const q = buyQuote(mk, m.amountUsd);
+    tokens.push({
+      symbol: mk.symbol,
+      ticker: mk.ticker,
+      name: mk.name,
+      valueUsd: q.valueUsd,
+      networks: [
+        { network: m.network, valueUsd: q.valueUsd, amount: formatAssetQty(q.qty, mk.priceUsd, "").trim() },
       ],
     });
   } else {
@@ -143,7 +160,7 @@ export function accountFromFirstMove(m: FirstMove): MockAccount {
         id: `t-first-fund-${m.at}`,
         kind: "buy",
         title: "Added funds",
-        detail: m.kind === "save" ? PAY_METHODS.find((x) => x.id === m.method)!.label : "Card",
+        detail: m.kind === "save" || m.kind === "buy" ? PAY_METHODS.find((x) => x.id === m.method)!.label : "Card",
         amountUsd: fundedUsd(m),
         direction: "in",
         minsAgo: 1,
