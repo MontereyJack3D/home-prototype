@@ -300,12 +300,15 @@ export function Gallery() {
           ))}
         </Section>
 
-        <Section name="BottomNav" note="Home, Explore, Money, Social, plus a floating + that opens the full action menu.">
+        <Section name="BottomNav" note="Current: Home, Explore, Money, Social and a floating +. Proposed: Home, Explore, Money, Activity, with actions in search.">
           <Specimen label="Home active">
-            <BottomNav sticky={false} active="home" onPlus={() => {}} />
+            <BottomNav sticky={false} active="home" version="current" onPlus={() => {}} />
           </Specimen>
           <Specimen label="Explore active">
-            <BottomNav sticky={false} active="explore" onPlus={() => {}} />
+            <BottomNav sticky={false} active="explore" version="current" onPlus={() => {}} />
+          </Specimen>
+          <Specimen label="Proposed, Activity active">
+            <BottomNav sticky={false} active="activity" version="proposed" />
           </Specimen>
         </Section>
 

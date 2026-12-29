@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAppStore, type UserState } from "@/lib/store";
+import { useAppStore, type NavVersion, type UserState } from "@/lib/store";
 import { derivePortfolio, usePortfolio } from "@/lib/balanceService";
 import { formatUsd } from "@/lib/format";
 import { useSuggestions } from "@/lib/useSuggestions";
@@ -13,6 +13,11 @@ const STATES: { id: UserState; label: string; hint: string }[] = [
   // Totals come from the balance service so they always match the phone.
   { id: "holder", label: "Holder", hint: `${formatUsd(derivePortfolio("holder").totals.totalUsd)}, mostly predictions` },
   { id: "trader", label: "Trader", hint: `${formatUsd(derivePortfolio("trader").totals.totalUsd)}, open perps` },
+];
+
+const NAVS: { id: NavVersion; label: string; hint: string }[] = [
+  { id: "current", label: "Current", hint: "Home, Explore, Money, Social and +" },
+  { id: "proposed", label: "Proposed", hint: "Home, Explore, Money, Activity" },
 ];
 
 type Tab = "controls" | "suggestions";
@@ -72,6 +77,8 @@ function ControlsTab() {
   const setUserState = useAppStore((s) => s.setUserState);
   const showBefore = useAppStore((s) => s.showBefore);
   const setShowBefore = useAppStore((s) => s.setShowBefore);
+  const navVersion = useAppStore((s) => s.navVersion);
+  const setNavVersion = useAppStore((s) => s.setNavVersion);
   const resetDemo = useAppStore((s) => s.resetDemo);
   const firstMove = useAppStore((s) => s.firstMove);
 
@@ -99,6 +106,29 @@ function ControlsTab() {
                 <span className="text-sm text-muted">
                   {s.id === "holder" && firstMove && active ? "Just finished onboarding" : s.hint}
                 </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-sm font-medium text-secondary">Navigation bar</h3>
+        <div role="radiogroup" aria-label="Navigation bar" className="flex flex-col gap-2">
+          {NAVS.map((n) => {
+            const active = n.id === navVersion && !showBefore;
+            return (
+              <button
+                key={n.id}
+                role="radio"
+                aria-checked={active}
+                onClick={() => setNavVersion(n.id)}
+                className={`flex min-h-[44px] flex-col items-start rounded-card border px-4 py-3 text-left transition-colors ${
+                  active ? "border-accent bg-raised" : "border-border hover:bg-raised"
+                }`}
+              >
+                <span className="font-medium">{n.label}</span>
+                <span className="text-sm text-muted">{n.hint}</span>
               </button>
             );
           })}

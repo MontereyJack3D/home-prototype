@@ -1,6 +1,6 @@
 "use client";
 
-import { BellIcon, ChevronDownIcon, ClockIcon, MenuIcon } from "@/components/icons";
+import { BellIcon, ChevronDownIcon, ClockIcon, MenuIcon, SearchIcon } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -10,6 +10,8 @@ export type HeaderProps = {
   unreadNotifications?: number;
   onAccountClick?: () => void;
   historyHref?: string;
+  /** When set, search takes the place of History. Used when Activity is a tab. */
+  searchHref?: string;
   onNotificationsClick?: () => void;
   onMenuClick?: () => void;
   /** Turn off the sticky position, e.g. in the component gallery. */
@@ -22,6 +24,7 @@ export function Header({
   unreadNotifications = 0,
   onAccountClick,
   historyHref = "/history",
+  searchHref,
   onNotificationsClick,
   onMenuClick,
   sticky = true,
@@ -48,9 +51,15 @@ export function Header({
       </button>
 
       <div className="flex items-center">
-        <IconButton label="History" href={historyHref}>
-          <ClockIcon />
-        </IconButton>
+        {searchHref ? (
+          <IconButton label="Search or do anything" href={searchHref}>
+            <SearchIcon />
+          </IconButton>
+        ) : (
+          <IconButton label="History" href={historyHref}>
+            <ClockIcon />
+          </IconButton>
+        )}
         <IconButton
           label={
             unreadNotifications > 0

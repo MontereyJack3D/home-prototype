@@ -51,6 +51,7 @@ const BeforeNav = dynamic(() => import("@/components/home/BeforeHome").then((m) 
 export function HomeScreen() {
   const userState = useAppStore((s) => s.userState);
   const showBefore = useAppStore((s) => s.showBefore);
+  const navVersion = useAppStore((s) => s.navVersion);
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
   const { data, loading, refreshing, refresh } = usePortfolio();
@@ -86,6 +87,7 @@ export function HomeScreen() {
     <div className="flex min-h-full flex-col">
       <Header
         accountName={data?.accountName ?? null}
+        searchHref={navVersion === "proposed" && !showBefore ? "/actions" : undefined}
         unreadNotifications={unread}
         onNotificationsClick={notices.openSheet}
         onAccountClick={() => setSheet("account")}
@@ -293,6 +295,7 @@ function useRunAction() {
 // ---------- Holder ----------
 
 function HolderHome({ data, balance }: HomeProps) {
+  const navVersion = useAppStore((s) => s.navVersion);
   const privacy = useAppStore((s) => s.privacyMode);
   const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
   const runShortcut = useRunAction();
@@ -304,7 +307,7 @@ function HolderHome({ data, balance }: HomeProps) {
       <SafetyAlerts data={data} />
       <Pending />
 
-      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption="Your 4 shortcuts · everything else is in +" />
+      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption={navVersion === "proposed" ? "Your 4 shortcuts · search for everything else" : "Your 4 shortcuts · everything else is in +"} />
 
       {/* Only worth a bar when the money is split. A first purchase is one slice. */}
       {data.totals.predictionsUsd > 0 && data.totals.tokensUsd > 0 && (
@@ -398,6 +401,7 @@ function HomeSuggestion({ data }: { data: Portfolio }) {
 // ---------- Trader ----------
 
 function TraderHome({ data, balance }: HomeProps) {
+  const navVersion = useAppStore((s) => s.navVersion);
   const privacy = useAppStore((s) => s.privacyMode);
   const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
   const runShortcut = useRunAction();
@@ -413,7 +417,7 @@ function TraderHome({ data, balance }: HomeProps) {
       <SafetyAlerts data={data} />
       <Pending />
 
-      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption="Picked for how you trade · change them in +" />
+      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption={navVersion === "proposed" ? "Picked for how you trade · change them in search" : "Picked for how you trade · change them in +"} />
 
       <section aria-labelledby="open-h" className="space-y-2">
         <SectionHeader id="open-h" title="Open positions" value={money(positionsUsd)} />

@@ -38,10 +38,12 @@ const MENU = [
 
 /** From the menu icon in the header. */
 export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // Activity is a tab in the proposed bar, so it does not repeat here.
+  const activityIsTab = useAppStore((s) => s.navVersion === "proposed" && !s.showBefore);
   return (
     <BottomSheet open={open} onClose={onClose} title="Menu" inPhoneFrame>
       <ul className="-mx-2">
-        <li>
+        {!activityIsTab && <li>
           <Link
             href="/history"
             onClick={onClose}
@@ -54,7 +56,7 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
             </span>
             <ChevronRightIcon size={16} className="text-muted" />
           </Link>
-        </li>
+        </li>}
         {MENU.map(({ label, hint, Icon }) => (
           <li key={label} className="flex min-h-[56px] items-center gap-3 px-2">
             <Icon size={20} className="text-secondary" />
@@ -65,7 +67,9 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
           </li>
         ))}
       </ul>
-      <p className="mt-2 pb-2 text-sm text-muted">Only History is built in this prototype.</p>
+      <p className="mt-2 pb-2 text-sm text-muted">
+        {activityIsTab ? "These screens are not built in this prototype." : "Only History is built in this prototype."}
+      </p>
     </BottomSheet>
   );
 }

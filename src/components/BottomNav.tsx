@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CompassIcon, HomeIcon, PlusIcon, UsersIcon, WalletIcon } from "@/components/icons";
+import { ClockIcon, CompassIcon, HomeIcon, PlusIcon, UsersIcon, WalletIcon } from "@/components/icons";
+import { useAppStore, type NavVersion } from "@/lib/store";
 
-export type NavTab = "home" | "explore" | "money" | "social";
+export type NavTab = "home" | "explore" | "money" | "social" | "activity";
 
 export type BottomNavProps = {
   /** Defaults to the tab matching the current path. */
@@ -13,22 +14,34 @@ export type BottomNavProps = {
   plusHref?: string;
   onPlus?: () => void;
   sticky?: boolean;
+  /** Defaults to the bar picked in Demo controls. */
+  version?: NavVersion;
 };
 
-const TABS: { id: NavTab; href: string; label: string; Icon: typeof HomeIcon }[] = [
+type Tab = { id: NavTab; href: string; label: string; Icon: typeof HomeIcon };
+
+const SHARED: Tab[] = [
   { id: "home", href: "/home", label: "Home", Icon: HomeIcon },
   { id: "explore", href: "/explore", label: "Explore", Icon: CompassIcon },
   { id: "money", href: "/money", label: "Money", Icon: WalletIcon },
-  { id: "social", href: "/social", label: "Social", Icon: UsersIcon },
 ];
 
 // Explore, Money and Social are placeholder screens in this prototype.
-const BUILT: NavTab[] = ["home", "explore", "money", "social"];
+const TABS: Record<NavVersion, Tab[]> = {
+  current: [...SHARED, { id: "social", href: "/social", label: "Social", Icon: UsersIcon }],
+  proposed: [...SHARED, { id: "activity", href: "/history", label: "Activity", Icon: ClockIcon }],
+};
 
-/** Home, Explore, Money, Social in a pill, plus a floating + that opens the full action menu. */
-export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true }: BottomNavProps) {
+/**
+ * Current: Home, Explore, Money, Social in a pill, plus a floating + that opens the full action menu.
+ * Proposed: Home, Explore, Money, Activity and no +. The same bar would ship on mobile and extension.
+ */
+export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true, version }: BottomNavProps) {
   const pathname = usePathname();
-  const current = active ?? TABS.find((t) => pathname?.startsWith(t.href))?.id;
+  const picked = useAppStore((s) => s.navVersion);
+  const nav = version ?? picked;
+  const tabs = TABS[nav];
+  const current = active ?? tabs.find((t) => pathname?.startsWith(t.href))?.id;
 
   const plusCls =
     "flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-bg shadow-lg shadow-accent/20 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -41,7 +54,7 @@ export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true
         aria-label="Main"
         className="flex flex-1 items-center justify-between rounded-pill border border-border bg-surface/95 px-2 py-1 backdrop-blur"
       >
-        {TABS.map(({ id, href, label, Icon }) => {
+        {tabs.map(({ id, href, label, Icon }) => {
           const isActive = current === id;
           const cls = `flex min-h-[44px] min-w-[56px] flex-col items-center justify-center gap-1 rounded-pill text-[11px] focus-visible:outline-2 focus-visible:outline-accent ${
             isActive ? "text-fg" : "text-muted hover:text-secondary"
@@ -52,18 +65,14 @@ export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true
               {label}
             </>
           );
-          return BUILT.includes(id) ? (
+          return (
             <Link key={id} href={href} aria-current={isActive ? "page" : undefined} className={cls}>
               {content}
             </Link>
-          ) : (
-            <button key={id} type="button" aria-current={isActive ? "page" : undefined} className={cls}>
-              {content}
-            </button>
           );
         })}
       </nav>
-      {onPlus ? (
+      {nav === "proposed" ? null : onPlus ? (
         <button type="button" onClick={onPlus} aria-label="All actions" className={plusCls}>
           <PlusIcon size={26} strokeWidth={2.5} />
         </button>

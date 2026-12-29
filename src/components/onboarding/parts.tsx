@@ -189,7 +189,7 @@ export function WhatHomeShows({ move }: { move: FirstMove }) {
             Setup checklist: 3 of 3 done
           </p>
           <p className="text-xs text-muted">
-            Home switches to your holdings view: your 4 shortcuts up top, everything else in +.
+            Home switches to your holdings view: your 4 shortcuts up top, everything else one tap away.
           </p>
         </div>
       </section>

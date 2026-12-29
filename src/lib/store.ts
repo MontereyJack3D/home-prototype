@@ -41,6 +41,13 @@ const seedUsage = (): Record<UserState, UsageCounts> => ({
 
 const MUTE_MS = 14 * 24 * 60 * 60 * 1000; // "Not now" mutes a suggestion type for 14 days
 
+/**
+ * Which bottom bar the prototype shows.
+ * current: Home, Explore, Money, Social and a floating +.
+ * proposed: Home, Explore, Money, Activity. The + goes away; its actions open from search in the header.
+ */
+export type NavVersion = "current" | "proposed";
+
 type AppState = {
   userState: UserState;
   privacyMode: boolean;
@@ -60,6 +67,10 @@ type AppState = {
 
   /** Demo only: compare against the current Home. Wired up later. */
   showBefore: boolean;
+
+  /** Demo only: which bottom bar to show. */
+  navVersion: NavVersion;
+  setNavVersion: (v: NavVersion) => void;
 
   /** Demo controls: picking a persona always shows that persona, so it clears any first move. */
   setUserState: (s: UserState) => void;
@@ -99,6 +110,9 @@ export const useAppStore = create<AppState>()(
   pendingTx: null, // set from the selected user once saved state loads
   firstMove: null,
   showBefore: false,
+  navVersion: "current",
+  // The Before view has its own bar, so picking a bar always leaves it.
+  setNavVersion: (navVersion) => set({ navVersion, showBefore: false }),
 
   // Switching state loads that user's in-flight transaction, if any.
   setUserState: (userState) =>
@@ -207,6 +221,7 @@ export const useAppStore = create<AppState>()(
       usage: s.usage,
       dismissedSuggestions: s.dismissedSuggestions,
       showBefore: s.showBefore,
+      navVersion: s.navVersion,
       firstMove: s.firstMove,
       seenNotifications: s.seenNotifications,
     }),

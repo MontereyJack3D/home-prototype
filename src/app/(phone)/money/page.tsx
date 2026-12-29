@@ -1,10 +1,10 @@
-import { ScreenHeader, Placeholder } from "@/components/ui/ScreenHeader";
+import { Placeholder } from "@/components/ui/ScreenHeader";
+import { TabScreen } from "@/components/ui/TabScreen";
 
 export default function MoneyPage() {
   return (
-    <>
-      <ScreenHeader title="Money" />
+    <TabScreen title="Money">
       <Placeholder>Your Money account: digital dollars that earn, ready to spend or cash out. Coming later.</Placeholder>
-    </>
+    </TabScreen>
   );
 }

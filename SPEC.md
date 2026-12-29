@@ -21,7 +21,8 @@ A clickable mobile prototype for a Staff PM interview. It shows a redesigned cry
 - Pending pill (below balance): only while a transaction is in flight; it disappears on confirm.
 - Shortcut row: 4 buttons, picked from the + menu. Defaults: New and Holder = Buy, Swap, Send, Receive. Trader = Perps, Predict, Swap, Send. Users can pin their own.
 - Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"; a chevron on grouped rows shows or hides the by-network split in place, and tapping the row opens the token page; tokens under $1 and unverified tokens fold into a "Small balances" row with their count and total and a Show / Hide toggle, hidden by default), one growth suggestion card, link to Explore. Safety alerts sit right under the balance instead (see Suggestion slots).
-- Bottom nav: Home, Explore, Money, Social, plus a floating + button that opens the full action menu.
+- Bottom nav, current: Home, Explore, Money, Social, plus a floating + button that opens the full action menu.
+- Bottom nav, proposed (Demo controls > Navigation bar): Home, Explore, Money, Activity. No +. History leaves the header and becomes Activity, search takes its place and opens the action menu, and Social moves into Explore as Traders. Default stays current.
 - Not on Home: perps or prediction market cards, top traders, default watchlist, NFTs grid, promo banners, Earn pitches other than one suggestion.
 
 ## + menu (bottom sheet, searchable)

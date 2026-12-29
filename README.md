@@ -14,7 +14,8 @@ Public: anyone with the address can open it. Open it on a laptop so Demo control
 2. Pick **Holder** in Demo controls to show a funded Home: balance, the 4 shortcuts, and only what this person holds.
 3. Tap the chevron on Ethereum to show its networks in place, tap the row for the token page (chart, actions, Buy), go back, then tap **+** for the full action menu.
 4. Pick **Trader** to show the same Home rebuilt around open positions, P&L and the safety banner.
-5. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
+5. Under **Navigation bar**, switch to **Proposed** to compare the bar: Activity replaces Social, and the + menu moves into search in the header. Link straight to it with `/home?nav=proposed`.
+6. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
 
 ## Run it
 
