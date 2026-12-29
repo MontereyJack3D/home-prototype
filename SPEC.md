@@ -37,7 +37,7 @@ Opens from any token row. Price with change for the chosen range, a chart (1H, 1
 
 ## Buy and Receive
 - Buy: from a token page it opens on the amount for that token. From a generic entry point (Add funds, shortcut, + menu) it asks which token first. Amount with quick picks, Pay with sheet (Apple Pay, Card, Bank), network choice, and a quote before paying. A New wallet's first purchase counts as its first move.
-- Receive: one row per network with the address, Copy and QR. Networks that share an address say so. From a token page it lists only that token's networks.
+- Receive: one address and QR code, on screen right away, for every network that shares them. Tap the network count to see which. Networks with a different address format are separate rows below. From a token page it covers only that token's networks.
 
 ## Suggestion slots
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.

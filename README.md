@@ -48,7 +48,7 @@ npm run lint
 | `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
 | `/token/[symbol]` | Token page: chart, context-sensitive actions, balance by network, activity, market facts, Buy in a sticky footer. Send opens the mocked cross-network Send flow in a sheet |
 | `/buy` | Buy: pick a token, then amount and payment method. `/buy?token=eth` skips the picker |
-| `/receive` | Receive: address per network with Copy and QR. `/receive?token=eth` shows only that token's networks |
+| `/receive` | Receive: one address and QR code for every network that shares it, with others below. `/receive?token=eth` covers only that token's networks |
 | `/onboarding/save` | First-run flow: save |
 | `/onboarding/trade` | First-run flow: trade |
 | `/onboarding/predict` | First-run flow: predict |

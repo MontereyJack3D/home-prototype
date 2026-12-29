@@ -2,108 +2,193 @@
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { marketBySymbol, RECEIVE_NETWORKS, shortAddress, EVM_ADDRESS } from "@/lib/market";
+import { marketBySymbol, RECEIVE_NETWORKS, shortAddress } from "@/lib/market";
 import { BottomSheet } from "@/components/BottomSheet";
 import { BackHeader } from "@/components/ui/BackHeader";
-import { CheckIcon, CopyIcon, InfoIcon, QrIcon, ShareIcon } from "@/components/icons";
+import { CheckIcon, ChevronDownIcon, CopyIcon, QrIcon, ShareIcon } from "@/components/icons";
 
-type Net = (typeof RECEIVE_NETWORKS)[number];
+/** Networks that share one address. Shown once, with one QR code. */
+type AddressGroup = { address: string; networks: { network: string; note: string }[] };
+
+const letter = (network: string) => network.replace("Network ", "");
+
+/** "Network A", "Networks A and B", "Networks A, B and C". */
+function networkNames(group: AddressGroup): string {
+  const names = group.networks.map((n) => letter(n.network));
+  if (names.length === 1) return `Network ${names[0]}`;
+  return `Networks ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function groupByAddress(nets: typeof RECEIVE_NETWORKS): AddressGroup[] {
+  const groups: AddressGroup[] = [];
+  for (const { address, network, note } of nets) {
+    const found = groups.find((g) => g.address === address);
+    if (found) found.networks.push({ network, note });
+    else groups.push({ address, networks: [{ network, note }] });
+  }
+  // The address that covers the most networks leads.
+  return groups.sort((a, b) => b.networks.length - a.networks.length);
+}
 
 /**
- * Receive: one row per network with the address, Copy and QR.
- * From a token page (?token=eth) it lists only the networks that token is on
- * and names the token in the warnings.
+ * Receive: one address and one QR code for every network that shares them, on screen right away.
+ * Networks with a different address format sit below as their own rows.
+ * From a token page (?token=eth) it covers only the networks that token is on.
  */
 export function ReceiveFlow() {
   const symbol = useSearchParams().get("token");
   const m = symbol ? marketBySymbol(symbol) : undefined;
   const nets = m ? RECEIVE_NETWORKS.filter((n) => m.networks.includes(n.network)) : RECEIVE_NETWORKS;
+  const [main, ...others] = groupByAddress(nets);
   const what = m ? m.ticker : "crypto";
   const [copied, setCopied] = useState<string | null>(null);
-  const [qr, setQr] = useState<Net | null>(null);
+  const [qr, setQr] = useState<AddressGroup | null>(null);
 
-  const copy = async (n: Net) => {
+  const copy = async (g: AddressGroup) => {
     try {
-      await navigator.clipboard.writeText(n.address);
+      await navigator.clipboard.writeText(g.address);
     } catch {
       // Clipboard can be blocked (an iframe, an old browser). Still confirm, it is a demo.
     }
-    setCopied(n.network);
-    setTimeout(() => setCopied((c) => (c === n.network ? null : c)), 2500);
+    setCopied(g.address);
+    setTimeout(() => setCopied((c) => (c === g.address ? null : c)), 2500);
   };
-
-  const shared = nets.filter((n) => n.address === EVM_ADDRESS).length;
+  const copiedGroup = [main, ...others].find((g) => g?.address === copied);
 
   return (
     <>
       <BackHeader title={m ? `Receive ${m.ticker}` : "Receive"} subtitle="Your address" center />
       <main className="flex flex-col gap-4 px-4 pb-8">
-        <p className="flex gap-3 rounded-card border border-border bg-surface p-3 text-sm text-secondary">
-          <InfoIcon size={18} className="mt-1 shrink-0 text-muted" />
-          <span>
-            Ask the sender which network they are sending {what} on, then share the address for that network.
-            {shared > 1 && ` Networks ${nets.filter((n) => n.address === EVM_ADDRESS).map((n) => n.network.replace("Network ", "")).join(", ")} share one address.`}
-          </span>
-        </p>
+        {main && (
+          <section aria-label="Your address" className="rounded-card border border-border bg-surface p-4">
+            <Coverage group={main} />
+            <AddressPanel group={main} what={what} copied={copied === main.address} onCopy={() => copy(main)} />
+          </section>
+        )}
 
-        <ul className="divide-y divide-border rounded-card border border-border bg-surface">
-          {nets.map((n) => {
-            const done = copied === n.network;
-            return (
-              <li key={n.network} className="flex items-center gap-3 py-2 pl-4 pr-2">
-                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised font-display text-sm font-semibold text-secondary">
-                  {n.network.replace("Network ", "")}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{n.network}</span>
-                  <span className="block truncate font-mono text-sm text-muted">{shortAddress(n.address)}</span>
-                  <span className="block text-xs text-muted">{n.note}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => copy(n)}
-                  aria-label={done ? `${n.network} address copied` : `Copy ${n.network} address`}
-                  className={`flex h-[44px] w-[44px] items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent ${
-                    done ? "text-gain" : "text-secondary hover:bg-raised hover:text-fg"
-                  }`}
-                >
-                  {done ? <CheckIcon size={20} strokeWidth={2.25} /> : <CopyIcon size={20} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQr(n)}
-                  aria-label={`Show ${n.network} QR code`}
-                  className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-secondary hover:bg-raised hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
-                >
-                  <QrIcon size={20} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {others.length > 0 && (
+          <section aria-labelledby="other-h">
+            <h2 id="other-h" className="mb-2 text-sm font-medium text-secondary">
+              Needs a different address
+            </h2>
+            <ul className="divide-y divide-border rounded-card border border-border bg-surface">
+              {others.map((g) => {
+                const done = copied === g.address;
+                const name = networkNames(g);
+                return (
+                  <li key={g.address} className="flex items-center gap-3 py-2 pl-4 pr-2">
+                    <NetworkBadge label={letter(g.networks[0].network)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{name}</span>
+                      <span className="block truncate font-mono text-sm text-muted">{shortAddress(g.address)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copy(g)}
+                      aria-label={done ? `${name} address copied` : `Copy ${name} address`}
+                      className={`flex h-[44px] w-[44px] items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent ${
+                        done ? "text-gain" : "text-secondary hover:bg-raised hover:text-fg"
+                      }`}
+                    >
+                      {done ? <CheckIcon size={20} strokeWidth={2.25} /> : <CopyIcon size={20} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQr(g)}
+                      aria-label={`Show ${name} QR code`}
+                      className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-secondary hover:bg-raised hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <QrIcon size={20} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
-        <p aria-live="polite" className={copied ? "rounded-card border border-gain/30 bg-gain/10 px-3 py-2 text-sm" : "sr-only"}>
-          {copied && `${copied} address copied. Only use it for ${what} sent on ${copied}.`}
+        <p aria-live="polite" className="sr-only">
+          {copiedGroup && `Address copied. Use it for ${what} sent on ${networkNames(copiedGroup)}.`}
         </p>
 
         <p className="text-sm text-muted">
-          Funds sent on a network that is not listed here may not arrive, and you may not be able to get them back.
+          Check that the sender uses a network listed here. Funds sent on any other network may not arrive, and you may
+          not be able to get them back.
         </p>
       </main>
 
-      <BottomSheet open={!!qr} onClose={() => setQr(null)} title={qr ? `${qr.network} address` : ""} inPhoneFrame>
-        {qr && <QrPanel net={qr} what={what} copied={copied === qr.network} onCopy={() => copy(qr)} />}
+      <BottomSheet open={!!qr} onClose={() => setQr(null)} title={qr ? `${networkNames(qr)} address` : ""} inPhoneFrame>
+        {qr && <AddressPanel group={qr} what={what} copied={copied === qr.address} onCopy={() => copy(qr)} />}
       </BottomSheet>
     </>
   );
 }
 
-function QrPanel({ net, what, copied, onCopy }: { net: Net; what: string; copied: boolean; onCopy: () => void }) {
+function NetworkBadge({ label, small = false }: { label: string; small?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex shrink-0 items-center justify-center rounded-full bg-raised font-display font-semibold text-secondary ${
+        small ? "h-6 w-6 text-xs ring-2 ring-surface" : "h-10 w-10 text-sm"
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
+/** Which networks the address works on. One line by default; tap for the list. */
+function Coverage({ group }: { group: AddressGroup }) {
+  const [open, setOpen] = useState(false);
+  const count = group.networks.length;
+  if (count === 1)
+    return <p className="mb-4 text-center text-sm text-secondary">Works on {networkNames(group)}</p>;
+  return (
+    <div className="mb-4">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="mx-auto flex min-h-[44px] items-center gap-2 rounded-pill border border-border px-4 text-sm font-medium hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <span className="flex -space-x-1">
+          {group.networks.slice(0, 3).map((n) => (
+            <NetworkBadge key={n.network} label={letter(n.network)} small />
+          ))}
+        </span>
+        One address for {count} networks
+        <ChevronDownIcon size={16} className={`text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <ul className="mt-3 divide-y divide-border rounded-card bg-raised px-3">
+          {group.networks.map((n) => (
+            <li key={n.network} className="flex min-h-[44px] items-center justify-between gap-3 text-sm">
+              <span className="font-medium">{n.network}</span>
+              <span className="text-muted">{n.note}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function AddressPanel({
+  group,
+  what,
+  copied,
+  onCopy,
+}: {
+  group: AddressGroup;
+  what: string;
+  copied: boolean;
+  onCopy: () => void;
+}) {
   const [shareNote, setShareNote] = useState<string | null>(null);
   const share = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ text: net.address });
+        await navigator.share({ text: group.address });
         return;
       } catch {
         return; // cancelled
@@ -112,15 +197,15 @@ function QrPanel({ net, what, copied, onCopy }: { net: Net; what: string; copied
     setShareNote("Sharing is not available in this browser. Copy the address instead.");
   };
   // Groups of 4 so the address can be read aloud and checked.
-  const groups = net.address.match(/.{1,4}/g) ?? [net.address];
+  const groups = group.address.match(/.{1,4}/g) ?? [group.address];
 
   return (
     <div className="flex flex-col items-center gap-4 pb-2">
       <p className="text-center text-sm text-secondary">
-        Send only {what} on {net.network} to this address.
+        Send only {what} on {networkNames(group)} to this address.
       </p>
       <div className="rounded-card bg-white p-4">
-        <FakeQr value={net.address} />
+        <FakeQr value={group.address} />
       </div>
       <p className="max-w-[280px] text-center font-mono text-sm leading-relaxed break-all">
         {groups.map((g, i) => (
