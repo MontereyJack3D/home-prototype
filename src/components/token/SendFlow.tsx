@@ -216,7 +216,7 @@ function SendToken({ token, spend }: { token: Token; spend: Portfolio }) {
 
 const KIND_ICON = { own: WalletIcon, contact: UsersIcon, recent: CopyIcon };
 
-function To({ value, onChange, known, who }: { value: string; onChange: (v: string) => void; known: Known[]; who: Recipient }) {
+export function To({ value, onChange, known, who }: { value: string; onChange: (v: string) => void; known: Known[]; who: Recipient }) {
   const router = useRouter();
   return (
     <div>
@@ -276,7 +276,7 @@ function To({ value, onChange, known, who }: { value: string; onChange: (v: stri
 }
 
 /** Shows both addresses with the part that differs marked. */
-function LookalikeWarning({ who, checked, onChecked, onUseKnown }: { who: Extract<Recipient, { ok: true }>; checked: boolean; onChecked: (v: boolean) => void; onUseKnown: () => void }) {
+export function LookalikeWarning({ who, checked, onChecked, onUseKnown }: { who: Extract<Recipient, { ok: true }>; checked: boolean; onChecked: (v: boolean) => void; onUseKnown: () => void }) {
   const known = who.lookalike!;
   const line = (a: string) => (
     <span className="mt-1 block font-mono text-xs leading-relaxed break-all">

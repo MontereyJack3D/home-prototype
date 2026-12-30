@@ -35,20 +35,20 @@ import { scrollPhoneToTop } from "@/components/onboarding/parts";
 
 const REFRESH_S = 12;
 
-/** Swap, including between networks. Opens on the largest token this person can use. */
-export function SwapFlow() {
+/** Swap, including between networks. Opens on the largest token this person can use. `intoMoney` is the same flow with digital dollars fixed as the result. */
+export function SwapFlow({ intoMoney = false }: { intoMoney?: boolean }) {
   const params = useSearchParams();
   const bridge = params.get("mode") === "bridge";
   return (
     <Fresh key={params.toString()}>
-      <FlowGate title={bridge ? "Bridge" : "Swap"} what="your tokens">{(spend) => <Swap spend={spend} bridge={bridge} />}</FlowGate>
+      <FlowGate title={intoMoney ? "Add to Money" : bridge ? "Bridge" : "Swap"} what="your tokens">{(spend) => <Swap spend={spend} bridge={bridge} intoMoney={intoMoney} />}</FlowGate>
     </Fresh>
   );
 }
 
 const defaultTo = (from: string) => (from === "eth" ? "usdc" : "eth");
 
-function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
+function Swap({ spend, bridge, intoMoney }: { spend: Portfolio; bridge: boolean; intoMoney: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const confirm = useConfirm();
@@ -57,13 +57,13 @@ function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
   const money = useMoney();
   const tokens = spend.tokens;
 
-  const askedFrom = params.get("from");
+  const askedFrom = params.get(intoMoney ? "token" : "from");
   // Bridging needs a token that lives on more than one network.
   const usable = bridge ? tokens.filter((t) => marketBySymbol(t.symbol)!.networks.length > 1) : tokens;
   const firstFrom = usable.some((t) => t.symbol === askedFrom) ? askedFrom! : (usable[0]?.symbol ?? "");
   const askedTo = params.get("to") && marketBySymbol(params.get("to")!) ? params.get("to")! : null;
   const [from, setFrom] = useState(firstFrom);
-  const [to, setTo] = useState(bridge ? firstFrom : (askedTo ?? defaultTo(firstFrom)));
+  const [to, setTo] = useState(intoMoney ? "musd" : bridge ? firstFrom : (askedTo ?? defaultTo(firstFrom)));
   const [text, setText] = useState(params.get("amount") ?? "");
   const [maxed, setMaxed] = useState(false);
   const [toNet, setToNet] = useState<string | null>(params.get("toNetwork"));
@@ -76,7 +76,7 @@ function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
   const token = tokens.find((t) => t.symbol === from);
   const fromM = marketBySymbol(from);
   const toM = marketBySymbol(to)!;
-  const title = bridge || (from && from === to) ? "Bridge" : "Swap";
+  const title = intoMoney ? "Add to Money" : bridge || (from && from === to) ? "Bridge" : "Swap";
 
   if (!fromM || tokens.length === 0)
     return (
@@ -114,7 +114,9 @@ function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
   const theMost = { label: `Use the most you can: ${formatAmount(most, fromM.priceUsd)}`, run: () => pickShare(1) };
   const native = route ? networkById(route.feeNetwork) : null;
 
-  const problem: Problem | null = !token
+  const problem: Problem | null = !token && from === "musd" && spend.money.balanceUsd > 0
+    ? { text: "Your dollars are in Money.", fix: { label: "Move some out first", run: () => router.push("/money/out") } }
+    : !token
     ? { text: `You don't have any ${fromM.ticker} yet.`, fix: { label: `Buy ${fromM.ticker}`, run: () => router.push(`/buy?token=${from}`) } }
     : most <= 0
       ? { text: `The ${formatUsd(route!.networkFeeUsd)} fee is more than this ${fromM.ticker} is worth.`, fix: { label: `Add some ${native!.feeTicker} for fees`, run: () => router.push(`/buy?token=${native!.feeSymbol}`) } }
@@ -172,7 +174,7 @@ function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
           feeUsd: total,
           networks: route.networks,
           why: [routeLine?.replace("We move", "We moved").replace("is on", "was on"), fee.why, toMoney ? "It went straight to your Money account, where it earns." : null].filter(Boolean).join(" "),
-          retry: `/swap?from=${from}&to=${to}&amount=${amountText(qty, fromM.priceUsd)}`,
+          retry: intoMoney ? `/money/add?token=${from}` : `/swap?from=${from}&to=${to}&amount=${amountText(qty, fromM.priceUsd)}`,
           next: toMoney ? { label: "Open Money", href: "/money" } : { label: `See ${toM.ticker}`, href: `/token/${to}` },
         },
       };
@@ -180,11 +182,11 @@ function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
     };
     return (
       <FlowPage
-        title={same ? "Review bridge" : "Review swap"}
+        title={intoMoney ? "Review" : same ? "Review bridge" : "Review swap"}
         onBack={() => setReview(null)}
         footer={
           <MainButton networks={route.networks} onClick={send}>
-            {route.impactPct >= 10 ? "Swap anyway" : same ? `Move ${gave}` : `Swap ${fromM.ticker} for ${toM.ticker}`}
+            {intoMoney ? `Add ${got} to Money` : route.impactPct >= 10 ? "Swap anyway" : same ? `Move ${gave}` : `Swap ${fromM.ticker} for ${toM.ticker}`}
           </MainButton>
         }
       >
@@ -241,7 +243,7 @@ function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
       }
     >
       <ConditionBanner />
-      <div className="flex flex-col">
+      <div className={`flex flex-col ${intoMoney ? "gap-2" : ""}`}>
         <AmountBox
           label={same ? "You move" : "You give"}
           value={text}
@@ -254,12 +256,12 @@ function Swap({ spend, bridge }: { spend: Portfolio; bridge: boolean }) {
           onToken={() => setPicking("from")}
           below={`${qty > 0 ? `About ${formatUsd(qty * fromM.priceUsd)} · ` : ""}You have ${money(all * fromM.priceUsd)}`}
         />
-        {!same && (
+        {!same && !intoMoney && (
           <button type="button" onClick={flip} aria-label="Swap the other way around" className="z-[1] mx-auto -my-3 flex h-[44px] w-[44px] items-center justify-center rounded-full border border-border bg-raised text-accent hover:brightness-125 focus-visible:outline-2 focus-visible:outline-accent">
             <SwapIcon size={18} className="rotate-90" />
           </button>
         )}
-        {!same && <AmountBox label="You get about" value={route && qty > 0 ? formatAmount(route.getQty, toM.priceUsd) : ""} token={toM} onToken={() => setPicking("to")} readOnly below={route && qty > 0 ? `About ${formatUsd(route.getUsd)}` : toMoney ? "Goes to your Money account" : `On ${network}`} />}
+        {!same && <AmountBox label="You get about" value={route && qty > 0 ? formatAmount(route.getQty, toM.priceUsd) : ""} token={toM} onToken={intoMoney ? undefined : () => setPicking("to")} readOnly below={route && qty > 0 ? `About ${formatUsd(route.getUsd)}` : toMoney ? "Goes to your Money account" : `On ${network}`} />}
       </div>
       {token && <QuickShares onPick={pickShare} />}
       {impact}

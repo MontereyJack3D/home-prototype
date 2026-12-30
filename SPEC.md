@@ -73,6 +73,13 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - Names are never the same twice: a taken name offers a free one. Importing never accepts typed words. It shows made-up ones and says so.
 - With more than five accounts, a search finds one by name or address.
 
+## Money
+- Balance first, then today's rate with "This can change", then what it earned this month, one bar a week.
+- Three actions: Add, Move out, Card. Add starts from tokens already held, dollars first, and is the same flow as Swap with the result fixed. A card or bank comes second.
+- Move out goes to my wallet, a bank or card, or another person. Money holds only dollars, so the network fee comes off the amount and the receipt says so.
+- The page always says where the earnings come from, what could go wrong, and that this is not a bank account. It never promises a return.
+- New sees three short lines and one button. Holder starts without a card and sees one plain page about it.
+
 ## Suggestion slots
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.
 - Growth: one card after the token list, never above holdings. "Not now" mutes that type for 14 days.
