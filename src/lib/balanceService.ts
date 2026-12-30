@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import { ACCOUNTS, EMPTY_ACCOUNT, MONEY, type AccountSeed } from "@/data/accounts";
+import { sampleAccounts, EMPTY_ACCOUNT, MONEY, type AccountSeed } from "@/data/accounts";
 import { LIVE, liveWhat, TRADERS } from "@/data/explore";
-import { DEFAULT_SIGNALS, type MockAccount, type Notice, type Perp, type Transaction, type UserState } from "@/data/mock";
+import { DEFAULT_SIGNALS, type MockAccount, type Notice, type Perp, type TraderDay, type Transaction, type UserState } from "@/data/mock";
 import { applyPerps, applyPredictions, applyTokens, entryToTx, spendable, type Collectible, type Effect, type LedgerEntry } from "@/lib/ledger";
 import { formatTokenQty, marketBySymbol } from "@/lib/market";
 import { initialPersona, useAppStore, type Persona } from "@/lib/store";
@@ -58,7 +58,7 @@ const cents = (n: number) => Math.round(n * 100);
 const sum = (xs: number[]) => xs.reduce((a, n) => a + cents(n), 0) / 100;
 
 export const accountSeeds = (state: UserState, p: Persona): AccountSeed[] => [
-  ...ACCOUNTS[state],
+  ...sampleAccounts(state, p.day),
   ...p.extraAccounts.map((a) => ({ ...a, base: EMPTY_ACCOUNT })),
 ];
 
@@ -149,8 +149,8 @@ export function derivePortfolio(state: UserState, p: Persona, loadedAt = 0, inFl
       const m = marketBySymbol(s);
       return m ? [{ ticker: m.ticker, priceUsd: m.priceUsd, changePct: m.changePct["1D"] }] : [];
     }),
-    incident: ACCOUNTS[state][0].base.incident,
-    usage: ACCOUNTS[state][0].base.usage,
+    incident: seeds[0].base.incident,
+    usage: seeds[0].base.usage,
     notifications: noticesFor(state, p, loadedAt),
     signals: {
       ...signals,
@@ -202,17 +202,22 @@ function noticesFor(state: UserState, p: Persona, loadedAt: number): (Notice & {
     if (c.paused || !trade || !t || p.handledCopies.includes(trade.id)) return [];
     return [{ id: `n-copy-${trade.id}`, kind: "copy" as const, title: `${t.name} ${trade.verb.toLowerCase()} ${liveWhat(trade)}`, body: `Copy it with $${c.usd}, or skip it. Nothing happens until you approve.`, minsAgo: 0, at: c.since, unread: true, href: `/copy?trade=${trade.id}` }];
   });
-  const seeded = ACCOUNTS[state][0].base.notifications.map((n) => ({ ...n, at: loadedAt - n.minsAgo * 60_000 }));
-  return [...done, ...copies, ...seeded].filter((n) => p.noticeTypes[n.kind]).sort((a, b) => b.at - a.at);
+  const base = sampleAccounts(state, p.day)[0].base;
+  const seeded = base.notifications.map((n) => ({ ...n, at: loadedAt - n.minsAgo * 60_000 }));
+  // Home already shows the incident, so it starts as read. It stays here once the banner is closed.
+  const service = base.incident
+    ? [{ id: `n-${base.incident.id}`, kind: "service" as const, title: base.incident.title, body: base.incident.message, minsAgo: base.incident.minsAgo, at: loadedAt - base.incident.minsAgo * 60_000, unread: false, href: "/position" }]
+    : [];
+  return [...done, ...copies, ...service, ...seeded].filter((n) => n.kind === "service" || p.noticeTypes[n.kind]).sort((a, b) => b.at - a.at);
 }
 
 /** The untouched sample account, for Demo controls and the review page. */
-export const startingPortfolio = (state: UserState) => derivePortfolio(state, initialPersona(state));
+export const startingPortfolio = (state: UserState, day?: TraderDay) => derivePortfolio(state, initialPersona(state, day));
 
 /** Dev guard, on the starting data only: derived totals must equal the figures in the brief. */
-function checkMock(state: UserState) {
-  const a = ACCOUNTS[state][0].base;
-  const d = startingPortfolio(state);
+function checkMock(state: UserState, day: TraderDay) {
+  const a = sampleAccounts(state, day)[0].base;
+  const d = startingPortfolio(state, day);
   const check = (what: string, got: number, want: number) => {
     if (cents(got) !== cents(want)) console.error(`[mock:${state}] ${what} is ${got}, expected ${want}`);
   };
@@ -261,7 +266,8 @@ export function usePortfolio() {
     if (loadedAt === undefined) load();
     if (process.env.NODE_ENV !== "production" && !checked.has(userState)) {
       checked.add(userState);
-      checkMock(userState);
+      checkMock(userState, "steady");
+      if (userState === "trader") checkMock(userState, "attention");
     }
   }, [loadedAt, load, userState]);
 

@@ -12,12 +12,12 @@ A clickable mobile prototype for a Staff PM interview. It shows a redesigned cry
 ## Users (switchable in a demo control panel)
 - New: empty wallet, first session.
 - Holder: $133.94 total. Predictions $111.50 (83%), Tokens $22.44 (17%).
-- Trader: $4,812.40 total, open perps and a prediction.
+- Trader: $4,812.40 total, open perps and a prediction. Has two days, with the same total: Steady (the default, nothing at risk and no alerts) and Needs attention (a service incident, a risky approval and an ETH short near liquidation). They are two sets of sample data, so every screen agrees. Switching starts the Trader over.
 
 ## Layout rules
 - Header: account switcher (left); History (clock), Notifications (bell with count), Menu (right). All icon buttons 44px.
 - Balance: large number, today's change formatted to 2 decimals ("-$0.10 (-0.07%) today"), then a freshness line "Updated 12s ago". Tap the balance to hide amounts (privacy mode). Pull to refresh.
-- System banner (above balance): ONLY for safety alerts and live incidents. Never promos.
+- System banner (above balance): ONLY for safety alerts and live incidents. Never promos. A service incident can be closed: it stays closed until the message changes or the demo is reset, and stays in Notifications. Safety alerts have no close button. They go away when the problem is fixed.
 - Pending pill (below balance): only while a transaction is in flight; it disappears on confirm.
 - Shortcut row: 4 buttons, picked from the + menu. Defaults: New and Holder = Buy, Swap, Send, Receive. Trader = Perps, Predict, Swap, Send. Users can pin their own.
 - Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"; a chevron on grouped rows shows or hides the by-network split in place, and tapping the row opens the token page; tokens under $1 and unverified tokens fold into a "Small balances" row with their count and total and a Show / Hide toggle, hidden by default), one growth suggestion card, link to Explore. Safety alerts sit right under the balance instead (see Suggestion slots).

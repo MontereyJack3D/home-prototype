@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { DEFAULT_SHORTCUTS, type ActionId } from "@/lib/actions";
-import { MOCK, type NoticeKind, type UsageCounts, type UserState } from "@/data/mock";
+import { MOCK, type NoticeSetting, type TraderDay, type UsageCounts, type UserState } from "@/data/mock";
 import { CONTACTS, MONEY, RECENTS, type CardState, type Contact } from "@/data/accounts";
 import { USED_SITES, type SiteAccess } from "@/data/explore";
 import type { Condition } from "@/lib/condition";
@@ -92,7 +92,9 @@ export type Persona = {
   /** Passed the short check before a first perps trade. */
   perpsReady: boolean;
   phraseChecked: boolean;
-  noticeTypes: Record<NoticeKind, boolean>;
+  noticeTypes: Record<NoticeSetting, boolean>;
+  /** Which version of the Trader's sample data this is. No effect on New and Holder. */
+  day: TraderDay;
 };
 
 /** The sample position already counts this purchase, so canceling it takes those shares back out. */
@@ -104,13 +106,13 @@ const samplePending = (state: UserState): PendingTx[] => {
   return [{ ...seed, accountId: "main", effects: [], createdAt: 0, startedAt: null, status: "pending", sample: true, resolveAfterMs: SAMPLE_RESOLVE_MS, about: "m-arsenal", cancelEffects: SAMPLE_CANCEL }];
 };
 
-export const initialPersona = (state: UserState): Persona => ({
+export const initialPersona = (state: UserState, day: TraderDay = "steady"): Persona => ({
   accountId: "main",
   accountNames: {},
   extraAccounts: [],
   ledger: [],
   pending: samplePending(state),
-  sites: USED_SITES[state],
+  sites: USED_SITES[state].filter((x) => !(x.risky && day === "steady")),
   contacts: CONTACTS[state],
   recents: RECENTS[state],
   watch: MOCK[state].watchlist.map((w) => w.ticker.toLowerCase()),
@@ -124,6 +126,7 @@ export const initialPersona = (state: UserState): Persona => ({
   perpsReady: state === "trader",
   phraseChecked: false,
   noticeTypes: { incoming: true, position: true, resolved: true, copy: true },
+  day,
 });
 
 const seedPersonas = (): Record<UserState, Persona> => ({
@@ -194,6 +197,8 @@ type AppState = {
   retryCondition: () => void;
 
   setUserState: (s: UserState) => void;
+  /** Demo controls: start the Trader over, steady or with things to fix. */
+  setTraderDay: (day: TraderDay) => void;
   /** Demo controls: start the New user over with an empty wallet. */
   restartNew: () => void;
   /** Change the current user. */
@@ -224,6 +229,9 @@ type AppState = {
 
   /** Notification ids the user has opened the sheet on. Clears the bell count. */
   seenNotifications: string[];
+  /** The incident message the person closed on Home. A different message shows again. */
+  closedIncident: string | null;
+  closeIncident: (message: string) => void;
   markNotificationsSeen: (ids: string[]) => void;
   setShowBefore: (v: boolean) => void;
 };
@@ -275,6 +283,12 @@ export const useAppStore = create<AppState>()(
           edit(userState, (p) => replaySample(userState, p));
           set({ userState });
         },
+        setTraderDay: (day) =>
+          set((s) => ({
+            personas: { ...s.personas, trader: initialPersona("trader", day) },
+            // The Trader's sample notices are new again. Everyone else's stay as they were.
+            seenNotifications: s.seenNotifications.filter((id) => !id.startsWith("n-t-")),
+          })),
         restartNew: () => set((s) => ({ userState: "new", personas: { ...s.personas, new: initialPersona("new") } })),
         patch: (change) => edit(get().userState, (p) => (typeof change === "function" ? change(p) : change)),
         togglePrivacy: () => set((s) => ({ privacyMode: !s.privacyMode })),
@@ -314,6 +328,7 @@ export const useAppStore = create<AppState>()(
             privacyMode: false,
             forcedSuggestion: null,
             seenNotifications: [],
+            closedIncident: null,
             condition: "normal",
             locked: false,
             siteAsk: null,
@@ -387,6 +402,8 @@ export const useAppStore = create<AppState>()(
             };
           }),
 
+        closedIncident: null,
+        closeIncident: (closedIncident) => set({ closedIncident }),
         seenNotifications: [],
         markNotificationsSeen: (ids) => set((s) => ({ seenNotifications: Array.from(new Set([...s.seenNotifications, ...ids])) })),
         setShowBefore: (showBefore) => set({ showBefore }),
@@ -409,6 +426,7 @@ export const useAppStore = create<AppState>()(
         navVersion: s.navVersion,
         device: s.device,
         seenNotifications: s.seenNotifications,
+        closedIncident: s.closedIncident,
       }),
       // Version 1 kept a single first move instead of a ledger. Start those over.
       migrate: () => ({}) as never,
@@ -416,7 +434,12 @@ export const useAppStore = create<AppState>()(
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<AppState>;
         const personas = seedPersonas();
-        for (const k of ["new", "holder", "trader"] as const) personas[k] = replaySample(k, { ...personas[k], ...s.personas?.[k] });
+        for (const k of ["new", "holder", "trader"] as const) {
+          const old = s.personas?.[k];
+          // A Trader saved before there were two days mixes them up, so that one starts over.
+          if (k === "trader" && !old?.day) continue;
+          personas[k] = replaySample(k, { ...personas[k], ...old });
+        }
         return { ...current, ...s, personas, settings: { ...SETTINGS, ...s.settings } };
       },
       // Rehydrate after mount (see StoreHydrator) so server and first client render match.

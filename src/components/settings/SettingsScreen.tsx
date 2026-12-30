@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { Contact } from "@/data/accounts";
-import type { NoticeKind, UserState } from "@/data/mock";
+import type { NoticeSetting, UserState } from "@/data/mock";
 import { ACTIONS, actionById, MOBILE_ONLY, shortcutsFor, type ActionId } from "@/lib/actions";
 import { usePortfolio } from "@/lib/balanceService";
 import { inCurrency } from "@/lib/format";
@@ -17,7 +17,7 @@ import { PlusIcon } from "@/components/icons";
 import { SwitchRow } from "@/components/ui/Switch";
 import { Group, inputCls, RowLink } from "./parts";
 
-const NOTICES: { kind: NoticeKind; label: string; hint: string }[] = [
+const NOTICES: { kind: NoticeSetting; label: string; hint: string }[] = [
   { kind: "incoming", label: "Something arrives", hint: "Tokens sent to you, on any network" },
   { kind: "position", label: "Position alerts", hint: "Big moves, and getting close to liquidation" },
   { kind: "resolved", label: "Predictions decided", hint: "Won or lost, and what was paid" },

@@ -297,7 +297,7 @@ export const USED_SITES: Record<UserState, SiteAccess[]> = {
     { id: "a-harbor", siteId: "harbor", lastUsed: "Today", access: "Can spend up to 500 USDC", canSpend: true, token: "USDC" },
     { id: "a-pond", siteId: "pond", lastUsed: "Yesterday", access: "Can see your address" },
     { id: "a-easel", siteId: "easel", lastUsed: "2 months ago", access: "Can see your address" },
-    // Old unlimited approval: makes "Revoke risky approvals" the Trader's top suggestion.
+    // Old unlimited approval, only on a day that needs attention: makes "Revoke risky approvals" the Trader's top suggestion.
     { id: "a-unknown", siteId: null, spender: "0x4c1d…9e07 (unverified)", lastUsed: "11 months ago", access: "Can spend your USDC, no limit", canSpend: true, token: "USDC", risky: true },
   ],
 };

@@ -11,6 +11,9 @@ import { ALL_MARKETS } from "@/lib/market";
 
 export type UserState = "new" | "holder" | "trader";
 
+/** The Trader's sample data comes in two versions: nothing at risk, or several things that need fixing. */
+export type TraderDay = "steady" | "attention";
+
 /** How many times each action was used in past sessions. Drives Trader defaults and least-used replacement. */
 export type UsageCounts = Partial<Record<ActionId, number>>;
 
@@ -100,7 +103,10 @@ export type Suggestion = {
 export type Incident = {
   id: string;
   severity: "incident" | "safety";
+  /** Short heading in Notifications. */
+  title: string;
   message: string;
+  minsAgo: number;
 };
 
 export type ChecklistItem = {
@@ -151,7 +157,9 @@ export type Transaction = {
 /** Everything about a transaction except when it happened. */
 export type TxDetails = Omit<Transaction, "id" | "minsAgo" | "at">;
 
-export type NoticeKind = "incoming" | "position" | "resolved" | "copy";
+export type NoticeKind = "incoming" | "position" | "resolved" | "copy" | "service";
+/** The kinds a person can turn off. Service problems always show. */
+export type NoticeSetting = Exclude<NoticeKind, "service">;
 
 export type Notice = {
   id: string;
@@ -324,6 +332,7 @@ const holder: MockAccount = {
   usage: { buy: 6, predict: 9, swap: 4, send: 3, receive: 1 },
 };
 
+/** The Trader on a day that needs attention. STEADY_TRADER below is the same person with nothing at risk. */
 const trader: MockAccount = {
   accountName: "Trading",
   notifications: [
@@ -465,6 +474,8 @@ const trader: MockAccount = {
   incident: {
     id: "inc-perps-deposits",
     severity: "incident",
+    title: "Perps deposits are delayed",
+    minsAgo: 20,
     message: "Perps deposits delayed on Network A. Your funds are safe. Open positions are not affected.",
   },
   checklist: null,
@@ -524,6 +535,25 @@ const DETAILS: Record<string, Partial<TxDetails>> = {
   "t-t-10": { symbol: "usdc", gave: { label: "3,000.00 USDC", usd: 3000, network: "Network A" }, got: { label: "$3,000.00 in your perps account", usd: 3000 }, networks: ["Network A"], feeUsd: 0.05, why: "It still counts in your balance. It is set aside so you can open positions." },
 };
 for (const a of [holder, trader]) a.transactions = a.transactions.map((t) => ({ ...t, ...DETAILS[t.id] }));
+
+/**
+ * The same Trader with nothing at risk. The ETH short has twice the margin, taken from
+ * free cash in the perps account, so every total stays the same.
+ */
+export const STEADY_TRADER: MockAccount = {
+  ...trader,
+  incident: null,
+  notifications: trader.notifications.filter((n) => n.id !== "n-t-liq"),
+  perps: trader.perps && {
+    ...trader.perps,
+    positions: trader.perps.positions.map((p) => (p.id === "perp-eth" ? { ...p, leverage: 5, marginUsd: 200, liqPrice: 1652, nearLiquidation: false } : p)),
+  },
+  transactions: trader.transactions.map((t) =>
+    t.id === "t-t-2"
+      ? { ...t, title: "Opened ETH short · 5x", amountUsd: 200, gave: { label: "$200.00 margin", usd: 200 }, got: { label: "$1,000 ETH short at 5x", usd: 1000 } }
+      : t,
+  ),
+};
 
 /** Every token symbol that has a /token/[symbol] page. */
 export const ALL_TOKEN_SYMBOLS = ALL_MARKETS.map((m) => m.symbol);

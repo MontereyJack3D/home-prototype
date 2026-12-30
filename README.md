@@ -14,7 +14,7 @@ Open it on a laptop, so Demo controls show beside the phone. Start with **Reset 
 
 1. **New (25 seconds).** Pick **New**. Home has one job: get set up. Tap **Add funds**, buy $50 of ETH, and go Home. The same screen has rebuilt itself around what this person now holds.
 2. **Holder (45 seconds).** Pick **Holder**. Balance first, then the four shortcuts, then only what they own. Scroll to the suggestion about OP and tap **See my options**. Explore opens on OP: swap it, lend it or vote with it, each with its catch. Tap **Vote with it**, vote, and read the receipt: no fee, nothing left the wallet.
-3. **Trader (35 seconds).** Pick **Trader**. Now Home leads with what is at risk: a safety alert, then the ETH short close to liquidation. Tap **Add margin** and watch the liquidation price move before you confirm.
+3. **Trader (35 seconds).** Pick **Trader**. It opens on a **Steady** day: balance, shortcuts, open positions, no alerts. Then pick **Needs attention** under Trader's day. Same person, same total, but now Home leads with what is at risk: a service incident, a risky approval, then the ETH short close to liquidation. On the ETH short, tap **Add margin** and watch the liquidation price move before you confirm.
 4. **When things go wrong (15 seconds).** Pick **Offline**. The last known balance stays, anything that spends says why it is paused, and Receive still works. Never $0.
 
 With more time:
@@ -27,11 +27,12 @@ With more time:
 
 ## Link options
 
-Add these to any address, alone or together, to set the demo up from a link: `/home?user=trader&nav=proposed&condition=offline`.
+Add these to any address, alone or together, to set the demo up from a link: `/home?user=trader&day=attention&nav=proposed&condition=offline`.
 
 | Option | Values |
 | --- | --- |
 | `user` | `new`, `holder`, `trader` |
+| `day` | `steady` (default), `attention`. The Trader's day, so use it with `user=trader` |
 | `nav` | `current`, `proposed` (default) |
 | `device` | `mobile`, `extension` |
 | `condition` | `normal`, `loading`, `network`, `stale`, `offline`, `error` |
@@ -111,7 +112,7 @@ npm run lint
 - `src/lib/fees.ts`, `src/lib/networks.ts`, `src/lib/pay.ts`: what each network charges, which token pays, and the one-line explanation.
 - `src/components/flow/kit.tsx`: shared parts for every spending flow (choose, review, pending, receipt).
 - `src/lib/actions.ts`: the single action list used by both the + menu and the shortcut row, with per-state default shortcuts.
-- `src/data/mock.ts`: typed mock data for New, Holder and Trader.
+- `src/data/mock.ts`: typed mock data for New, Holder and Trader, with both of the Trader's days.
 - `src/lib/balanceService.ts`: fake balance service. Applies the ledger on top of the sample data. Every screen reads balances from `usePortfolio()`; spending flows read `useSpendable()`, which also takes off what is in flight. It simulates a 600ms load (skeletons show meanwhile, never $0).
 - `src/components/explore/`: one file per Explore room. `src/components/search/`: the one search, and `src/lib/places.ts`: the screens it can open. `src/data/explore.ts` holds its sample traders, sites and markets, all made up.
 - `src/lib/condition.ts`, `src/components/ConditionNotice.tsx`: failure states and their wording, shared by Home and Explore.

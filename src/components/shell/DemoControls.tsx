@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAppStore, type Device, type NavVersion, type UserState } from "@/lib/store";
 import { startingPortfolio, usePortfolio } from "@/lib/balanceService";
 import { formatUsd } from "@/lib/format";
+import type { TraderDay } from "@/data/mock";
 import { useSuggestions } from "@/lib/useSuggestions";
 import type { RuleResult } from "@/lib/suggestions";
 import { CONDITIONS } from "@/lib/condition";
@@ -25,6 +26,11 @@ const NAVS: { id: NavVersion; label: string; hint: string }[] = [
 const DEVICES: { id: Device; label: string }[] = [
   { id: "mobile", label: "Mobile" },
   { id: "extension", label: "Extension" },
+];
+
+const DAYS: { id: TraderDay; label: string }[] = [
+  { id: "steady", label: "Steady" },
+  { id: "attention", label: "Needs attention" },
 ];
 
 type Tab = "controls" | "suggestions";
@@ -91,6 +97,8 @@ function ControlsTab() {
   const setDevice = useAppStore((s) => s.setDevice);
   const setCondition = useAppStore((s) => s.setCondition);
   const resetDemo = useAppStore((s) => s.resetDemo);
+  const day = useAppStore((s) => s.personas.trader.day);
+  const setTraderDay = useAppStore((s) => s.setTraderDay);
   const restartNew = useAppStore((s) => s.restartNew);
   const started = useAppStore((s) => s.personas.new.ledger.length + s.personas.new.pending.length > 0);
 
@@ -122,6 +130,27 @@ function ControlsTab() {
             );
           })}
         </div>
+        {userState === "trader" && (
+          <>
+            <h4 id="day-h" className="text-sm font-medium text-secondary">Trader&apos;s day</h4>
+            <div role="radiogroup" aria-labelledby="day-h" className="grid grid-cols-2 gap-2">
+              {DAYS.map((d) => (
+                <button
+                  key={d.id}
+                  role="radio"
+                  aria-checked={d.id === day}
+                  onClick={() => d.id !== day && setTraderDay(d.id)}
+                  className={`min-h-[44px] rounded-card border px-3 py-2 text-left text-sm transition-colors ${
+                    d.id === day ? "border-accent bg-raised" : "border-border hover:bg-raised"
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-muted">{day === "steady" ? "No alerts, nothing at risk." : "An incident, a risky approval and a short near liquidation."} Switching starts the Trader over.</p>
+          </>
+        )}
       </section>
 
       <section className="flex flex-col gap-3">

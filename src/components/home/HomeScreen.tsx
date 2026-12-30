@@ -58,6 +58,7 @@ const BeforeNav = dynamic(() => import("@/components/home/BeforeHome").then((m) 
  */
 export function HomeScreen() {
   const userState = useAppStore((s) => s.userState);
+  const day = usePersona((p) => p.day);
   const showBefore = useAppStore((s) => s.showBefore);
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
@@ -149,7 +150,7 @@ export function HomeScreen() {
           ) : userState !== "trader" ? (
             <HolderHome data={data} balance={balance} />
           ) : (
-            <TraderHome data={data} balance={balance} />
+            <TraderHome key={day} data={data} balance={balance} />
           )}
         </main>
       </PullToRefresh>
@@ -516,6 +517,9 @@ function TraderHome({ data, balance }: HomeProps) {
   const shortcuts = useShortcuts();
   const runShortcut = useRunAction();
   const paused = usePaused(shortcuts);
+  const incident = data.incident;
+  const closedIncident = useAppStore((s) => s.closedIncident);
+  const closeIncident = useAppStore((s) => s.closeIncident);
   const [marginFor, setMarginFor] = useState<Perp | null>(null);
   const spend = useSpendable();
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
@@ -523,7 +527,9 @@ function TraderHome({ data, balance }: HomeProps) {
 
   return (
     <>
-      {data.incident && <SystemBanner variant={data.incident.severity} message={data.incident.message} />}
+      {incident && incident.message !== closedIncident && (
+        <SystemBanner variant={incident.severity} message={incident.message} onClose={() => closeIncident(incident.message)} />
+      )}
       <div className="pt-2">{balance}</div>
       <SafetyAlerts data={data} />
       <Pending />

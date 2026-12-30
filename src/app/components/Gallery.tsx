@@ -164,6 +164,9 @@ export function Gallery() {
           <Specimen label="Incident" pad>
             <SystemBanner variant="incident" message={trader.incident!.message} />
           </Specimen>
+          <Specimen label="Incident that can be closed" pad>
+            <SystemBanner variant="incident" message={trader.incident!.message} onClose={() => {}} />
+          </Specimen>
           <Specimen label="Incident with action" pad>
             <SystemBanner
               variant="incident"

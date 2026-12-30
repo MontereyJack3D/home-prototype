@@ -5,7 +5,7 @@
  * are in mock.ts and never change. The Money account belongs to the person, not
  * to one account, so it is counted once.
  */
-import { MOCK, type MockAccount, type Token, type Transaction, type UserState } from "@/data/mock";
+import { MOCK, STEADY_TRADER, type MockAccount, type Token, type TraderDay, type Transaction, type UserState } from "@/data/mock";
 import { EVM_ADDRESS } from "@/lib/market";
 
 export type AccountSeed = { id: string; name: string; address: string; base: MockAccount };
@@ -37,7 +37,7 @@ function savings(tokens: Token[], change: [number, number], transactions: Transa
   };
 }
 
-export const ACCOUNTS: Record<UserState, AccountSeed[]> = {
+const ACCOUNTS: Record<UserState, AccountSeed[]> = {
   new: [{ id: "main", name: "Account 1", address: EVM_ADDRESS, base: MOCK.new }],
   holder: [
     { id: "main", name: "Account 1", address: EVM_ADDRESS, base: MOCK.holder },
@@ -80,6 +80,11 @@ export const ACCOUNTS: Record<UserState, AccountSeed[]> = {
     { id: "third", name: "Spare", address: "0xe07d4b9152ac83f60db7e1295c3a48f6b1d20e9c", base: empty },
   ],
 };
+
+const STEADY_ACCOUNTS = ACCOUNTS.trader.map((a) => (a.id === "main" ? { ...a, base: STEADY_TRADER } : a));
+
+/** The sample accounts one demo user starts with. Only the Trader changes with the day. */
+export const sampleAccounts = (state: UserState, day: TraderDay): AccountSeed[] => (state === "trader" && day === "steady" ? STEADY_ACCOUNTS : ACCOUNTS[state]);
 
 // ---------- Money ----------
 

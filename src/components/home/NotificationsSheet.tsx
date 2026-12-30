@@ -7,13 +7,14 @@ import type { Portfolio } from "@/lib/balanceService";
 import { useAppStore } from "@/lib/store";
 import { ago } from "@/lib/timeline";
 import { BottomSheet } from "@/components/BottomSheet";
-import { CandlesIcon, CheckIcon, ChevronRightIcon, ReceiveIcon, UsersIcon, type IconComponent } from "@/components/icons";
+import { AlertTriangleIcon, CandlesIcon, CheckIcon, ChevronRightIcon, ReceiveIcon, UsersIcon, type IconComponent } from "@/components/icons";
 
 const KIND: Record<NoticeKind, { label: string; Icon: IconComponent; cls: string }> = {
   incoming: { label: "Incoming funds", Icon: ReceiveIcon, cls: "bg-gain/15 text-gain" },
   position: { label: "Position alert", Icon: CandlesIcon, cls: "bg-warning/15 text-warning" },
   resolved: { label: "Prediction resolved", Icon: CheckIcon, cls: "bg-accent/15 text-accent" },
   copy: { label: "Copy a trader", Icon: UsersIcon, cls: "bg-accent/15 text-accent" },
+  service: { label: "Service incident", Icon: AlertTriangleIcon, cls: "bg-warning/15 text-warning" },
 };
 
 /** Bell count: unread notices not yet seen in the sheet. */
