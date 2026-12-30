@@ -47,7 +47,7 @@ export function PredictRoom({ data, openId }: { data: Portfolio; openId: string 
             </p>
             <div className="mt-1 flex items-start justify-between gap-3">
               <h3 className="font-display text-base font-semibold leading-snug">
-                <Link href={`/market?id=${m.id}`} className="-my-2 block rounded-card py-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                <Link href={`/market?id=${m.id}`} className="-my-3 block rounded-card py-3 hover:underline focus-visible:outline-2 focus-visible:outline-accent">
                   {m.question}
                 </Link>
               </h3>

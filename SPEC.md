@@ -39,7 +39,7 @@ Opens from any token row. Price with change for the chosen range, a chart (1H, 1
 Things I could own or use. Things I already own stay on Home.
 - Four rooms, each named for what you do there: Trade (tokens, RWAs, perps), Predict (prediction markets), Follow (traders), Visit (browser and sites). For you is the front page.
 - A new product joins a room. It never adds a fifth, and an item lives in one room only.
-- For you starts from the tokens this person holds: pick one, see up to three things to do with it, each with its catch. Then at most three picks, each with a reason about this person. No reason, no pick. Then the page ends. No ads.
+- For you starts from the tokens this person holds: pick one, see up to three things to do with it, each with its catch. Then at most three picks, each with a reason about this person. No reason, no pick. Then "Look around", one row for each of the four rooms, and the page ends. It shows for everyone, including with picks off. No ads.
 - Everything ends in an action: buy, copy, connect. Explore is not a feed.
 - Perps open on the lowest leverage and say what drop would close the trade. Traders rank by steadiness, with the worst drop next to the return. Copying asks before every trade. Sites show what they can still do, with one tap to remove it.
 - Search covers everything, in this order: actions, what I own, then each room. Actions have a solid icon no token can have.

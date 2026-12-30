@@ -13,6 +13,7 @@ import { card, Chips, primaryBtn } from "./parts";
 /** The browser, labeled as one, plus the sites this person has used and what each can still do. */
 export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: (msg: string) => void }) {
   const router = useRouter();
+  const [empty, setEmpty] = useState(false);
   const [address, setAddress] = useState("");
   const [job, setJob] = useState<Job | "all">(startJob ?? "all");
   const [opening, setOpening] = useState<string | null>(null);
@@ -23,7 +24,8 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
   const go = (e: FormEvent) => {
     e.preventDefault();
     const q = address.trim().toLowerCase();
-    if (!q) return;
+    setEmpty(!q);
+    if (!q) return document.getElementById("address")?.focus();
     const known = findSite(q);
     if (known) router.push(`/site?id=${known.id}`);
     else setOpening(cleanHost(address));
@@ -53,6 +55,9 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
           </button>
         </div>
         <p className="mt-2 text-xs text-muted">Your wallet comes with you, so there&apos;s nothing to scan or switch to.</p>
+      <p role="status" className={empty && !address ? "mt-2 text-sm text-warning" : "sr-only"}>
+          {empty && !address && "Type an address first, or pick a site below."}
+        </p>
       </form>}
 
       {!startJob && used.length > 0 && (

@@ -259,7 +259,7 @@ function CloseSheet({ p, data, all, onClose }: { p: Perp; data: Portfolio; all: 
                 got: { label: formatUsd(r.getUsd), usd: r.getUsd },
                 feeUsd: r.feeUsd,
                 networks: ["Network A"],
-                why: `${r.pnlUsd === 0 ? "You broke even" : `You ${r.pnlUsd < 0 ? "lost" : "made"} ${formatUsd(Math.abs(r.pnlUsd))}`}${full ? "" : " on this part"}. What you get back went to ${to.where}.`,
+                why: `${r.pnlUsd === 0 ? "You broke even" : `You ${r.pnlUsd < 0 ? "lost" : "made"} ${formatUsd(Math.abs(r.pnlUsd))}`}${full ? "" : " on this part"}. What you got back went to ${to.where}.`,
                 next: full ? { label: "Go to Trade", href: "/explore?room=trade" } : { label: "Manage position", href: `/position?id=${p.id}` },
               },
             });

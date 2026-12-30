@@ -16,6 +16,10 @@ import {
   type MarketInfo,
   type Range,
 } from "@/lib/market";
+import { ideasFor } from "@/data/explore";
+import { BottomSheet } from "@/components/BottomSheet";
+import { EmptyState } from "@/components/flow/kit";
+import { RowLink } from "@/components/settings/parts";
 import { spendable } from "@/lib/ledger";
 import { LENT, STAKED } from "@/lib/networks";
 import { maxSendable, networkAmounts, totalQty, unitPrice } from "@/lib/sendRoute";
@@ -67,7 +71,7 @@ export function pickTiles(state: UserState, held: boolean, funded: boolean, m: M
 }
 
 /** Where each tile goes, with this token already filled in. */
-function tileHref(id: TileId, m: MarketInfo, held: boolean): string {
+function tileHref(id: Exclude<TileId, "more">, m: MarketInfo, held: boolean): string {
   switch (id) {
     case "long":
     case "short":
@@ -80,9 +84,27 @@ function tileHref(id: TileId, m: MarketInfo, held: boolean): string {
       return `/receive?token=${m.symbol}`;
     case "money":
       return `/money/add?token=${m.symbol}`;
-    case "more":
-      return "/actions";
   }
+}
+
+/** Everything else this token can do. Leverage is never offered to someone new. What needs some of it only shows to someone who has some. */
+function moreFor(m: MarketInfo, held: boolean, isNew: boolean): { href: string; label: string; hint: string }[] {
+  const s = m.symbol;
+  if (!held)
+    return [
+      { href: `/buy?token=${s}`, label: `Buy ${m.ticker}`, hint: "Card, bank or Apple Pay" },
+      ...(m.perps && !isNew ? [{ href: `/explore?room=trade&kind=perps&open=${s}`, label: "Trade it with leverage", hint: "You can lose all you put in" }] : []),
+      { href: m.rwa ? "/explore?room=trade&kind=rwa" : "/explore?room=trade", label: "Compare with others", hint: "Prices and today's change" },
+      { href: "/help?see=fees", label: "What it costs to buy", hint: "Fees, in under a minute" },
+    ];
+  return [
+    // Swap and Send are already tiles.
+    ...ideasFor(s).filter((i) => i.kind !== "swap" && i.kind !== "send").map((i) => ({ href: i.href, label: i.title, hint: i.know })),
+    { href: `/sell?token=${s}`, label: "Sell for cash", hint: "To a bank or card" },
+    ...(m.networks.length > 1 ? [{ href: `/swap?mode=bridge&from=${s}`, label: "Move to another network", hint: "This is a bridge, so a small fee applies" }] : []),
+    ...(m.perps && !isNew ? [{ href: `/explore?room=trade&kind=perps&open=${s}`, label: "Trade it with leverage", hint: "You can lose all you put in" }] : []),
+    { href: `/history?q=${encodeURIComponent(m.ticker)}`, label: `All ${m.ticker} activity`, hint: "Every transaction with it" },
+  ];
 }
 
 /** Tokens without a per-network breakdown are on their default network. */
@@ -103,6 +125,7 @@ export function TokenScreen({ symbol }: { symbol: string }) {
   const router = useRouter();
   const privacy = useAppStore((s) => s.privacyMode);
   const [range, setRange] = useState<Range>("1D");
+  const [more, setMore] = useState(false);
   const [scrub, setScrub] = useState<{ price: number; label: string } | null>(null);
   const watching = usePersona((p) => p.watch.includes(symbol));
   const patch = useAppStore((s) => s.patch);
@@ -111,7 +134,9 @@ export function TokenScreen({ symbol }: { symbol: string }) {
     return (
       <>
         <BackHeader title={symbol.toUpperCase()} />
-        <p className="px-4 py-6 text-sm text-secondary">There is no sample data for this token.</p>
+        <main className="px-4 py-6">
+          <EmptyState title="We don't know this token" body="It isn't in the sample data. If someone sent you its address, you can check it in Import." action={{ label: "See tokens", href: "/explore?room=trade&kind=crypto" }} />
+        </main>
       </>
     );
   }
@@ -126,7 +151,7 @@ export function TokenScreen({ symbol }: { symbol: string }) {
 
   const tiles = data ? pickTiles(data.userState, held, data.totals.totalUsd > 0, m) : [];
 
-  const run = (id: TileId) => router.push(tileHref(id, m, held), id === "more" ? { scroll: false } : undefined);
+  const run = (id: TileId) => (id === "more" ? setMore(true) : router.push(tileHref(id, m, held)));
 
   return (
     <div className="flex min-h-full flex-col">
@@ -149,6 +174,16 @@ export function TokenScreen({ symbol }: { symbol: string }) {
           </button>
         }
       />
+
+      <BottomSheet open={more} onClose={() => setMore(false)} title={`More with ${m.ticker}`} inPhoneFrame>
+        <ul className="-mx-2">
+          {moreFor(m, held, data?.firstSession ?? true).map((x) => (
+            <li key={x.href}>
+              <RowLink {...x} onClick={() => setMore(false)} />
+            </li>
+          ))}
+        </ul>
+      </BottomSheet>
 
       <main className="flex flex-1 flex-col gap-6 px-4 pb-6">
         <section aria-label="Price">

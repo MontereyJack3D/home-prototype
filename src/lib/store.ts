@@ -315,6 +315,7 @@ export const useAppStore = create<AppState>()(
             seenNotifications: [],
             condition: "normal",
             locked: false,
+            siteAsk: null,
           }),
 
         dismissSuggestion: (type) =>

@@ -10,15 +10,18 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CloseIcon,
+  GlobeIcon,
   SavingsIcon,
   SendIcon,
   SwapIcon,
   TargetIcon,
+  UsersIcon,
   WalletIcon,
   type IconComponent,
 } from "@/components/icons";
-import { ideasFor, MAX_PICKS, PICKS, ROOMS, STARTS, type IdeaKind, type Pick } from "@/data/explore";
+import { ideasFor, MAX_PICKS, PICKS, ROOMS, STARTS, type IdeaKind, type Pick, type RoomId } from "@/data/explore";
 import { useAppStore } from "@/lib/store";
+import { scrollPhoneToTop } from "@/components/onboarding/parts";
 import { card } from "./parts";
 
 const IDEA_ICON: Record<IdeaKind, IconComponent> = {
@@ -32,7 +35,7 @@ const IDEA_ICON: Record<IdeaKind, IconComponent> = {
 
 /**
  * The front page of Explore. Starts from what this person holds, adds up to
- * three picks that each say why they are here, and then ends.
+ * three picks that each say why they are here, then points to the four rooms and ends.
  */
 export function ForYou({ data, withToken }: { data: Portfolio; withToken: string | null }) {
   const isNew = data.userState === "new";
@@ -64,11 +67,50 @@ export function ForYou({ data, withToken }: { data: Portfolio; withToken: string
             <PickCard key={p.id} pick={p} onHide={isNew ? undefined : () => setHidden((h) => [...h, p.id])} />
           ))}
         </ul>
-        <p className="mt-4 text-center text-xs text-muted">
-          {isNew ? "Not ready? Look around first. Nothing here spends anything until you confirm." : "That's everything for today. No ads, and no endless feed."}
-        </p>
+        {isNew && <p className="mt-4 text-center text-xs text-muted">Not ready? Look around first. Nothing here spends anything until you confirm.</p>}
       </section>}
+
+      <LookAround />
     </div>
+  );
+}
+
+const AROUND: { id: Exclude<RoomId, "foryou">; what: string; Icon: IconComponent }[] = [
+  { id: "trade", what: "Tokens, real-world assets and perps", Icon: SwapIcon },
+  { id: "predict", what: "Questions about sports, the economy and crypto", Icon: TargetIcon },
+  { id: "follow", what: "Traders, with their wins and worst drops", Icon: UsersIcon },
+  { id: "visit", what: "Sites to swap, lend, vote and collect", Icon: GlobeIcon },
+];
+
+/** The end of the page: one row for each room, and nothing after it. */
+function LookAround() {
+  return (
+    <section aria-labelledby="around-h">
+      <h2 id="around-h" className="mb-2 font-display text-lg font-semibold">
+        Look around
+      </h2>
+      <ul className={`divide-y divide-border ${card}`}>
+        {AROUND.map(({ id, what, Icon }) => (
+          <li key={id}>
+            <Link
+              href={`/explore?room=${id}`}
+              scroll={false}
+              onClick={scrollPhoneToTop}
+              className="flex min-h-[64px] items-center gap-3 rounded-card px-3 py-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-accent">
+                <Icon size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{ROOMS.find((r) => r.id === id)!.label}</span>
+                <span className="block text-sm text-secondary">{what}</span>
+              </span>
+              <ChevronRightIcon size={16} className="shrink-0 text-muted" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

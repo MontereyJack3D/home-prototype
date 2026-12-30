@@ -75,7 +75,7 @@ export function TradeRoom({ data, startKind, openPerp, startSide }: { data: Port
                 <TokenAvatar symbol={r.symbol} ticker={r.ticker} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.name}</span>
-                  <span className="block truncate text-xs text-muted">{r.what}</span>
+                  <span className="block text-xs text-muted">{r.what}</span>
                 </span>
                 <span className="w-[84px] text-right">
                   <span className="block font-display text-sm">{formatPrice(r.priceUsd)}</span>

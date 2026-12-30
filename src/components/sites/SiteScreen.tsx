@@ -68,7 +68,7 @@ function Browser({ site, host }: { site?: Site; host: string }) {
         {site && (
           <div className="mt-1 flex items-center gap-2 px-2 text-sm">
             <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${access ? (access.canSpend ? "bg-warning" : "bg-gain") : "bg-muted"}`} />
-            <span className="min-w-0 flex-1 truncate text-secondary">{access ? access.access : "Not connected. It can't see your wallet"}</span>
+            <span className="min-w-0 flex-1 leading-snug text-secondary">{access ? access.access : "Not connected. It can't see your wallet"}</span>
             <button type="button" onClick={() => setSheet(access ? "manage" : "connect")} className="min-h-[44px] px-2 font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent">
               {access ? "Change" : "Connect"}
             </button>

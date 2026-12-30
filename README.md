@@ -8,19 +8,33 @@ https://home-prototype-seven.vercel.app
 
 Public: anyone with the address can open it. Open it on a laptop so Demo controls show beside the phone (they appear at 1024px wide and up). Preview deployments of work in progress stay behind a Vercel login.
 
-## How to demo
+## Two-minute demo
 
-1. In Demo controls, pick **New**. On Home, tap **Predict**, pick a market and a stake, buy Yes, then tap **Go to Home**.
-2. Pick **Holder** in Demo controls to show a funded Home: balance, the 4 shortcuts, and only what this person holds.
-3. Tap the chevron on Ethereum to show its networks in place, tap the row for the token page (chart, actions, Buy), go back, then tap **+** for the full action menu.
-4. Pick **Trader** to show the same Home rebuilt around open positions, P&L and the safety banner.
-5. Open **Explore**: the front page starts from the tokens this person holds, adds up to three picks that say why they are there, then ends. The rooms are Trade, Predict, Follow and Visit. Search for "send" to see the action come before the token with the same name.
-6. Under **When things go wrong**, step through loading, a network down, delayed prices, offline and can't load. Works on Home and Explore.
-7. Under **Navigation bar**, switch to **Proposed** to compare the bar: Activity replaces Social, and the + menu moves into search in the header. Link straight to it with `/home?nav=proposed`. Add `user=trader` or `condition=offline` to set those too.
-8. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
+Open it on a laptop, so Demo controls show beside the phone. Start with **Reset every balance, pin and setting** at the bottom of the panel, and pick **Proposed** under Navigation bar.
 
-9. Under **Decide a prediction**, settle a market this person holds as won or lost to show both endings.
-10. Under **Device**, pick **Extension** to see the same wallet as a browser panel over a sample shop. Link to it with `?device=extension`.
+1. **New (25 seconds).** Pick **New**. Home has one job: get set up. Tap **Add funds**, buy $50 of ETH, and go Home. The same screen has rebuilt itself around what this person now holds.
+2. **Holder (45 seconds).** Pick **Holder**. Balance first, then the four shortcuts, then only what they own. Scroll to the suggestion about OP and tap **See my options**. Explore opens on OP: swap it, lend it or vote with it, each with its catch. Tap **Vote with it**, vote, and read the receipt: no fee, nothing left the wallet.
+3. **Trader (35 seconds).** Pick **Trader**. Now Home leads with what is at risk: a safety alert, then the ETH short close to liquidation. Tap **Add margin** and watch the liquidation price move before you confirm.
+4. **When things go wrong (15 seconds).** Pick **Offline**. The last known balance stays, anything that spends says why it is paused, and Receive still works. Never $0.
+
+With more time:
+
+- **Decide a prediction** settles a market this person holds as won or lost.
+- **Device > Extension** shows the same wallet as a browser panel over a sample shop. Connect, then buy a print.
+- **Settings > Personalize Home** (from the menu) says why each shortcut was picked, and turns it off.
+- **Show before / after** flips to the current-style Home with numbered problems.
+- **Navigation bar** compares the current bar (Social and a floating +) with the proposed one (Activity, with actions in search).
+
+## Link options
+
+Add these to any address, alone or together, to set the demo up from a link: `/home?user=trader&nav=proposed&condition=offline`.
+
+| Option | Values |
+| --- | --- |
+| `user` | `new`, `holder`, `trader` |
+| `nav` | `current`, `proposed` |
+| `device` | `mobile`, `extension` |
+| `condition` | `normal`, `loading`, `network`, `stale`, `offline`, `error` |
 
 ## Run it
 
