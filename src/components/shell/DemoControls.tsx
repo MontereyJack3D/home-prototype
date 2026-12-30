@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAppStore, type NavVersion, type UserState } from "@/lib/store";
+import { useAppStore, type Device, type NavVersion, type UserState } from "@/lib/store";
 import { startingPortfolio, usePortfolio } from "@/lib/balanceService";
 import { formatUsd } from "@/lib/format";
 import { useSuggestions } from "@/lib/useSuggestions";
@@ -19,6 +19,11 @@ const STATES: { id: UserState; label: string; hint: string }[] = [
 const NAVS: { id: NavVersion; label: string; hint: string }[] = [
   { id: "current", label: "Current", hint: "Home, Explore, Money, Social and +" },
   { id: "proposed", label: "Proposed", hint: "Home, Explore, Money, Activity" },
+];
+
+const DEVICES: { id: Device; label: string }[] = [
+  { id: "mobile", label: "Mobile" },
+  { id: "extension", label: "Extension" },
 ];
 
 type Tab = "controls" | "suggestions";
@@ -81,6 +86,8 @@ function ControlsTab() {
   const navVersion = useAppStore((s) => s.navVersion);
   const setNavVersion = useAppStore((s) => s.setNavVersion);
   const condition = useAppStore((s) => s.condition);
+  const device = useAppStore((s) => s.device);
+  const setDevice = useAppStore((s) => s.setDevice);
   const setCondition = useAppStore((s) => s.setCondition);
   const resetDemo = useAppStore((s) => s.resetDemo);
   const restartNew = useAppStore((s) => s.restartNew);
@@ -137,6 +144,26 @@ function ControlsTab() {
             );
           })}
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 id="device-h" className="text-sm font-medium text-secondary">Device</h3>
+        <div role="radiogroup" aria-labelledby="device-h" className="grid grid-cols-2 gap-2">
+          {DEVICES.map((d) => (
+            <button
+              key={d.id}
+              role="radio"
+              aria-checked={d.id === device}
+              onClick={() => setDevice(d.id)}
+              className={`min-h-[44px] rounded-card border px-3 py-2 text-left text-sm transition-colors ${
+                d.id === device ? "border-accent bg-raised" : "border-border hover:bg-raised"
+              }`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-muted">{device === "extension" ? "The same app in a panel on top of a sample site." : "The app on a phone."}</p>
       </section>
 
       <section className="flex flex-col gap-3">

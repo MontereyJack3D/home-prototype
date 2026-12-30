@@ -5,6 +5,7 @@
  * a room; it never adds a fifth. An item lives in one room only.
  */
 
+import { SHOP } from "@/data/shop";
 import type { UserState } from "@/data/mock";
 import { LOOKALIKE, RWA_MARKET } from "@/lib/market";
 
@@ -233,6 +234,8 @@ export type SiteAccess = {
   /** Ticker it can spend. */
   token?: string;
   risky?: boolean;
+  /** Which account it sees. Left out means the main one. */
+  accountId?: string;
 };
 
 /** Where every site starts. Changes are kept in the store, so Visit, Activity and Security always agree. */
@@ -251,4 +254,4 @@ export const USED_SITES: Record<UserState, SiteAccess[]> = {
   ],
 };
 
-export const siteById = (id: string | null) => SITES.find((s) => s.id === id);
+export const siteById = (id: string | null) => [...SITES, SHOP].find((s) => s.id === id);

@@ -45,6 +45,9 @@ export type Action = {
   href: string;
 };
 
+/** Needs a camera, so it stays off the extension. */
+export const MOBILE_ONLY: ActionId[] = ["scan"];
+
 /** The single action system. The + menu and the shortcut row both read from here. */
 export const ACTIONS: Action[] = [
   { id: "buy", label: "Buy", short: "Buy", description: "Card, bank or Apple Pay", icon: PlusIcon, group: "Move tokens", keywords: ["add funds", "deposit", "top up", "purchase", "card", "bank"], href: "/buy" },

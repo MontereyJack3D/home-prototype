@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, CloseIcon, SearchIcon } from "@/components/icons";
-import { ACTIONS, ACTION_GROUPS, actionById, type Action, type ActionId } from "@/lib/actions";
+import { ACTIONS, ACTION_GROUPS, actionById, MOBILE_ONLY, type Action, type ActionId } from "@/lib/actions";
 import { useAppStore } from "@/lib/store";
 
 export type ActionMenuProps = {
@@ -31,7 +31,8 @@ export function ActionMenu({ inSheet = false }: ActionMenuProps) {
   const recordUse = useAppStore((s) => s.recordUse);
 
   const q = query.trim().toLowerCase();
-  const results = ACTIONS.filter((a) => matches(a, q));
+  const extension = useAppStore((s) => s.device === "extension");
+  const results = ACTIONS.filter((a) => matches(a, q) && !(extension && MOBILE_ONLY.includes(a.id)));
 
   const pin = (id: ActionId) => {
     const r = pinShortcut(id);

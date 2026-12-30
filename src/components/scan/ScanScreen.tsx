@@ -4,12 +4,19 @@ import Link from "next/link";
 import { CODES } from "@/data/samples";
 import { useAppStore } from "@/lib/store";
 import { ConditionBanner } from "@/components/ConditionNotice";
-import { FlowPage } from "@/components/flow/kit";
+import { EmptyState, FlowPage } from "@/components/flow/kit";
 import { FakeQr } from "@/components/receive/FakeQr";
 
 /** A camera view with three sample codes to tap. It never turns on the real camera. */
 export function ScanScreen() {
   const offline = useAppStore((s) => s.condition === "offline");
+  const extension = useAppStore((s) => s.device === "extension");
+  if (extension)
+    return (
+      <FlowPage title="Scan QR">
+        <EmptyState title="Scanning needs a phone camera" body="Here you can paste an address instead." action={{ label: "Send to an address", href: "/send" }} />
+      </FlowPage>
+    );
   return (
     <FlowPage title="Scan QR">
       <ConditionBanner />

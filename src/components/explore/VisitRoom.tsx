@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { usePersona } from "@/lib/store";
+import { useAppStore, usePersona } from "@/lib/store";
 import { SiteList, SiteMark } from "@/components/sites/SiteList";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, GlobeIcon } from "@/components/icons";
@@ -13,6 +13,7 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
   const [address, setAddress] = useState("");
   const [job, setJob] = useState<Job | "all">(startJob ?? "all");
   const [opening, setOpening] = useState<Site | { unknown: string } | null>(null);
+  const extension = useAppStore((s) => s.device === "extension");
   const used = usePersona((p) => p.sites).filter((u) => u.siteId);
   const list = SITES.filter((s) => job === "all" || s.job === job);
 
@@ -26,7 +27,8 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
 
   return (
     <div className="flex flex-col gap-5">
-      <form onSubmit={go} aria-label="Browser">
+      {/* The extension already lives in a browser. */}
+      {!extension && <form onSubmit={go} aria-label="Browser">
         <label htmlFor="address" className="mb-2 block font-display text-base font-semibold">
           Browser
         </label>
@@ -47,7 +49,7 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
           </button>
         </div>
         <p className="mt-2 text-xs text-muted">Your wallet comes with you, so there&apos;s nothing to scan or switch to.</p>
-      </form>
+      </form>}
 
       {!startJob && used.length > 0 && (
         <section aria-labelledby="used-h">

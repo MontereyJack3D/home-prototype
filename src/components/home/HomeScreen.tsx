@@ -8,7 +8,7 @@ import { usePortfolio, useFreshness, type Portfolio } from "@/lib/balanceService
 import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
 import type { Perp } from "@/data/mock";
 import { useSuggestions } from "@/lib/useSuggestions";
-import { actionById, type ActionId } from "@/lib/actions";
+import { ACTIONS, actionById, MOBILE_ONLY, type ActionId } from "@/lib/actions";
 import { NotificationsSheet, useNotificationsSheet, useUnreadCount } from "@/components/home/NotificationsSheet";
 import dynamic from "next/dynamic";
 
@@ -335,6 +335,15 @@ function useRunAction() {
   };
 }
 
+/** The pinned row. On the extension, anything that needs a phone gives its place to the next action. */
+function useShortcuts(): ActionId[] {
+  const row = useAppStore((s) => s.pinnedShortcuts[s.userState]);
+  const extension = useAppStore((s) => s.device === "extension");
+  if (!extension) return row;
+  const spare = ACTIONS.map((a) => a.id).filter((id) => !row.includes(id) && !MOBILE_ONLY.includes(id));
+  return row.map((id) => (MOBILE_ONLY.includes(id) ? spare.shift()! : id));
+}
+
 /** Offline, only Receive still works. */
 function usePaused(shortcuts: ActionId[]) {
   const offline = useAppStore((s) => s.condition === "offline");
@@ -344,7 +353,7 @@ function usePaused(shortcuts: ActionId[]) {
 // ---------- An account with nothing in it yet ----------
 
 function EmptyAccountHome({ data, balance }: HomeProps) {
-  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
+  const shortcuts = useShortcuts();
   const runShortcut = useRunAction();
   const paused = usePaused(shortcuts);
   return (
@@ -376,7 +385,7 @@ function EmptyAccountHome({ data, balance }: HomeProps) {
 function HolderHome({ data, balance }: HomeProps) {
   const navVersion = useAppStore((s) => s.navVersion);
   const privacy = useAppStore((s) => s.privacyMode);
-  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
+  const shortcuts = useShortcuts();
   const runShortcut = useRunAction();
   const paused = usePaused(shortcuts);
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
@@ -486,7 +495,7 @@ function HomeSuggestion({ data }: { data: Portfolio }) {
 function TraderHome({ data, balance }: HomeProps) {
   const navVersion = useAppStore((s) => s.navVersion);
   const privacy = useAppStore((s) => s.privacyMode);
-  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
+  const shortcuts = useShortcuts();
   const runShortcut = useRunAction();
   const paused = usePaused(shortcuts);
   const [marginFor, setMarginFor] = useState<Perp | null>(null);

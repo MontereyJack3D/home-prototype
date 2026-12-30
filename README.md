@@ -64,6 +64,7 @@ npm run lint
 | `/onboarding/save` | First-run flow: save |
 | `/onboarding/trade` | First-run flow: trade |
 | `/onboarding/predict` | First-run flow: predict |
+| `/checkout?item=` | A purchase asked for by the sample site in the Extension view |
 | `/receipt?id=` | One transaction. While it is in flight: speed up or cancel. Once done: the receipt |
 | `/history` | Activity: pending first, then every transaction by day, with filters and search. Each row opens its receipt. `?view=sites` opens Sites, `?q=eth` fills in the search |
 | `/components` | Review page: every component in every state (full width, no phone frame) |
@@ -92,6 +93,7 @@ npm run lint
 - `src/lib/suggestions.ts`: rule-based suggestion ranker. Each rule has states, a trigger over mock data, copy, CTA, type (safety or growth) and a metric. Safety alerts show under the balance and the top growth suggestion shows after the token list; Demo controls > Suggestions lists every rule and can force one.
 - `src/components/home/TokenList.tsx`: Home token rows, with tokens under $1 and unverified tokens folded into "Small balances".
 - `src/lib/market.ts`: sample prices, chart series, market facts, receive addresses and buy quotes for every token, held or not.
+- `src/components/extension/`: the sample site behind the wallet, the connected-site bar and its checkout. `src/components/shell/PhoneFrame.tsx` picks phone, panel or full screen.
 - `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, move the rest) and its fee. `src/lib/swapRoute.ts` does the same for swaps, with price impact.
 - `src/lib/recipients.ts`: checks who a send is going to, including look-alike addresses.
 - `src/data/accounts.ts`: accounts, contacts and the Money account for each user.

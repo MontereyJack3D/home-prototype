@@ -50,6 +50,12 @@ const MUTE_MS = 14 * 24 * 60 * 60 * 1000; // "Not now" mutes a suggestion type f
  */
 export type NavVersion = "current" | "proposed";
 
+/** Mobile is a phone. Extension is the same app in a 380 by 600 panel on top of a site. */
+export type Device = "mobile" | "extension";
+
+/** Something the site behind the extension asked for. */
+export type SiteAsk = { kind: "connect" } | { kind: "manage" } | { kind: "buy"; item: string };
+
 // ---------- One demo user ----------
 
 export type ExtraAccount = { id: string; name: string; address: string; how: "created" | "imported" };
@@ -171,6 +177,15 @@ type AppState = {
   navVersion: NavVersion;
   setNavVersion: (v: NavVersion) => void;
 
+  /** Demo only: phone or extension. */
+  device: Device;
+  setDevice: (d: Device) => void;
+  /** Extension only, not saved: opened out to a full page. */
+  extensionFull: boolean;
+  setExtensionFull: (v: boolean) => void;
+  siteAsk: SiteAsk | null;
+  setSiteAsk: (a: SiteAsk | null) => void;
+
   /** Demo only: what is going wrong, if anything. Not saved. */
   condition: Condition;
   setCondition: (c: Condition) => void;
@@ -238,6 +253,13 @@ export const useAppStore = create<AppState>()(
         navVersion: "current",
         // The Before view has its own bar, so picking a bar always leaves it.
         setNavVersion: (navVersion) => set({ navVersion, showBefore: false }),
+
+        device: "mobile",
+        setDevice: (device) => set({ device, extensionFull: false, siteAsk: null }),
+        extensionFull: false,
+        setExtensionFull: (extensionFull) => set({ extensionFull }),
+        siteAsk: null,
+        setSiteAsk: (siteAsk) => set({ siteAsk }),
 
         condition: "normal",
         setCondition: (condition) => set({ condition, showBefore: false }),
@@ -382,6 +404,7 @@ export const useAppStore = create<AppState>()(
         settings: s.settings,
         showBefore: s.showBefore,
         navVersion: s.navVersion,
+        device: s.device,
         seenNotifications: s.seenNotifications,
       }),
       // Version 1 kept a single first move instead of a ledger. Start those over.

@@ -84,3 +84,5 @@ export const MoreIcon = icon("More", <path d="M5 12h.01M12 12h.01M19 12h.01" str
 export const ShareIcon = icon("Share", <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />);
 export const PencilIcon = icon("Pencil", <path d="M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4" />);
 export const CardIcon = icon("Card", <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>);
+export const ExpandIcon = icon("Expand", <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />);
+export const CollapseIcon = icon("Collapse", <path d="M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6" />);

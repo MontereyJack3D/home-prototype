@@ -6,7 +6,7 @@ import { useAppStore } from "@/lib/store";
 
 /**
  * Loads saved demo state from localStorage once the app has mounted.
- * A link can set the demo up: ?nav=proposed, ?user=trader and ?condition=offline,
+ * A link can set the demo up: ?nav=proposed, ?user=trader, ?device=extension and ?condition=offline,
  * alone or together, on any screen.
  */
 export function StoreHydrator() {
@@ -17,6 +17,8 @@ export function StoreHydrator() {
       if (user === "new" || user === "holder" || user === "trader") useAppStore.getState().setUserState(user);
       const condition = params.get("condition");
       if (isCondition(condition)) useAppStore.getState().setCondition(condition);
+      const device = params.get("device");
+      if (device === "mobile" || device === "extension") useAppStore.getState().setDevice(device);
       const nav = params.get("nav");
       if (nav === "proposed" || nav === "current") useAppStore.getState().setNavVersion(nav);
     });

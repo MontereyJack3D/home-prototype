@@ -85,6 +85,12 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - Every row opens a receipt. A failed one says why, says nothing left the wallet when that is true, and offers Try again with the same details.
 - Sites lists every site with access, when it was last used and what it can still do. Removing access is one tap. Visit and Security read the same list.
 
+## Extension
+- The same app in a 380 by 600 panel, hanging from the top right of a made-up site. Same tabs, order, names and rules.
+- Extension adds a bar for the site on the page: its name, what it can do, and one tap to change which account it sees or to disconnect. It also adds full screen.
+- Mobile keeps its labeled browser, Scan QR and face unlock. Extension hides them.
+- A site only asks. Connect opens the permission sheet, and Buy opens a review in the panel.
+
 ## Suggestion slots
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.
 - Growth: one card after the token list, never above holdings. "Not now" mutes that type for 14 days.

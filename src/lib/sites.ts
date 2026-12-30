@@ -54,7 +54,7 @@ export function useConnectSite() {
     patch((p) => ({
       sites: p.sites.some((x) => x.siteId === site.id)
         ? p.sites.map((x) => (x.siteId === site.id ? { ...x, lastUsed: "Just now" } : x))
-        : [{ id: `a-${site.id}`, siteId: site.id, lastUsed: "Just now", access: "Can see your address" }, ...p.sites],
+        : [{ id: `a-${site.id}`, siteId: site.id, lastUsed: "Just now", access: "Can see your address", accountId: p.accountId }, ...p.sites],
     }));
     record({
       effects: [],

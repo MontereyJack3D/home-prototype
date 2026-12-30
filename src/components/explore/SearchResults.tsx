@@ -7,7 +7,7 @@ import { HIDDEN } from "@/components/BalanceBlock";
 import { TokenAvatar } from "@/components/TokenRow";
 import { ChevronRightIcon, TargetIcon, UsersIcon } from "@/components/icons";
 import { LOOKALIKE, PREDICTIONS, SITES, TRADERS } from "@/data/explore";
-import { ACTIONS } from "@/lib/actions";
+import { ACTIONS, MOBILE_ONLY } from "@/lib/actions";
 import { formatPrice, formatUsd } from "@/lib/format";
 import { MARKET, RWA_MARKET } from "@/lib/market";
 import { useAppStore } from "@/lib/store";
@@ -19,6 +19,7 @@ import { SiteMark } from "@/components/sites/SiteList";
  * Actions have a solid icon that no token can have, so a token named "Send" can't pass for one.
  */
 export function SearchResults({ query, data, onTry }: { query: string; data: Portfolio; onTry: (q: string) => void }) {
+  const extension = useAppStore((s) => s.device === "extension");
   const privacy = useAppStore((s) => s.privacyMode);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const has = (...parts: string[]) => {
@@ -46,7 +47,7 @@ export function SearchResults({ query, data, onTry }: { query: string; data: Por
     );
 
   // Name matches come before matches on a keyword or description.
-  const actions = ACTIONS.filter((a) => has(a.label, a.short, ...(a.keywords ?? [])))
+  const actions = ACTIONS.filter((a) => !(extension && MOBILE_ONLY.includes(a.id)) && has(a.label, a.short, ...(a.keywords ?? [])))
     .sort((a, b) => Number(has(b.label, b.short)) - Number(has(a.label, a.short)))
     .slice(0, 3);
   const own = data.tokens.filter((t) => !t.unverified && has(t.name, t.ticker));

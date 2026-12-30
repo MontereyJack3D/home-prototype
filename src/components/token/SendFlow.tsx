@@ -218,6 +218,7 @@ const KIND_ICON = { own: WalletIcon, contact: UsersIcon, recent: CopyIcon };
 
 export function To({ value, onChange, known, who }: { value: string; onChange: (v: string) => void; known: Known[]; who: Recipient }) {
   const router = useRouter();
+  const extension = useAppStore((s) => s.device === "extension");
   return (
     <div>
       <label htmlFor="send-to" className="text-sm font-medium text-secondary">
@@ -225,9 +226,9 @@ export function To({ value, onChange, known, who }: { value: string; onChange: (
       </label>
       <div className="mt-1 flex min-h-[52px] items-center rounded-card border border-border bg-raised pl-3 focus-within:border-accent">
         <input id="send-to" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Name or address" className="w-full min-w-0 bg-transparent py-3 text-fg placeholder:text-muted focus:outline-none" />
-        <button type="button" data-mobile-only onClick={() => router.push("/scan")} aria-label="Scan a QR code" className="flex h-[48px] w-[48px] shrink-0 items-center justify-center text-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+        {!extension && <button type="button" onClick={() => router.push("/scan")} aria-label="Scan a QR code" className="flex h-[48px] w-[48px] shrink-0 items-center justify-center text-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
           <QrIcon size={20} />
-        </button>
+        </button>}
       </div>
       {who.ok && who.known && (
         <p className="mt-2 flex items-center gap-2 text-sm text-gain">
