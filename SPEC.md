@@ -35,6 +35,19 @@ Each row shows "Shortcut" if it is in the row, else "Pin".
 ## Token page
 Opens from any token row. Price with change for the chosen range, a chart (1H, 1D, 1W, 1M, 1Y, drag to read a price), action tiles picked for the person and token (Trader on a perps market: Long, Short, Swap, Send; stablecoins: Send, Earn, Swap, Receive; everyone else: Swap, Send, Receive, More; unfunded: Receive, More), then Your balance with the by-network split and the "Spendable anywhere" box, recent activity for that token, and market facts. A sticky footer always has Buy as the main button, with Sell beside it and "Your position" above when the token is held. Send opens the cross-network send flow in a sheet.
 
+## Explore
+Things I could own or use. Things I already own stay on Home.
+- Four rooms, each named for what you do there: Trade (tokens, RWAs, perps), Predict (prediction markets), Follow (traders), Visit (browser and sites). For you is the front page.
+- A new product joins a room. It never adds a fifth, and an item lives in one room only.
+- For you starts from the tokens this person holds: pick one, see up to three things to do with it, each with its catch. Then at most three picks, each with a reason about this person. No reason, no pick. Then the page ends. No ads.
+- Everything ends in an action: buy, copy, connect. Explore is not a feed.
+- Perps open on the lowest leverage and say what drop would close the trade. Traders rank by steadiness, with the worst drop next to the return. Copying asks before every trade. Sites show what they can still do, with one tap to remove it.
+- Search covers everything, in this order: actions, what I own, then each room. Actions have a solid icon no token can have.
+- With the current bar, Follow is left out because Social is its own tab.
+
+## When things go wrong
+Demo controls > When things go wrong. Never show $0 for "we don't know". Say the assets are safe, say how old a number is, pause only what is affected, and offer a way forward. Offline, only Receive stays on.
+
 ## Buy and Receive
 - Buy: from a token page it opens on the amount for that token. From a generic entry point (Add funds, shortcut, + menu) it asks which token first. Amount with quick picks, Pay with sheet (Apple Pay, Card, Bank), network choice, and a quote before paying. A New wallet's first purchase counts as its first move.
 - Receive: one address and QR code, on screen right away, for every network that shares them. Tap the network count to see which. Networks with a different address format are separate rows below. From a token page it covers only that token's networks.

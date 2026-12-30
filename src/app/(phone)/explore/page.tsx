@@ -1,15 +1,11 @@
-import { Placeholder } from "@/components/ui/ScreenHeader";
-import { TabScreen } from "@/components/ui/TabScreen";
+import { Suspense } from "react";
+import { ExploreScreen } from "@/components/explore/ExploreScreen";
 
 export default function ExplorePage() {
   return (
-    <TabScreen
-      title="Explore"
-      proposedNote="With this bar, Social moves here as Traders, next to sites and a labeled browser."
-    >
-      <Placeholder>
-        Markets, perps, top traders and ways to earn live here, not on Home. Coming later.
-      </Placeholder>
-    </TabScreen>
+    // The room comes from the address, which is only known in the browser.
+    <Suspense>
+      <ExploreScreen />
+    </Suspense>
   );
 }

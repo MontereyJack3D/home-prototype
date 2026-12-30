@@ -14,8 +14,10 @@ Public: anyone with the address can open it. Open it on a laptop so Demo control
 2. Pick **Holder** in Demo controls to show a funded Home: balance, the 4 shortcuts, and only what this person holds.
 3. Tap the chevron on Ethereum to show its networks in place, tap the row for the token page (chart, actions, Buy), go back, then tap **+** for the full action menu.
 4. Pick **Trader** to show the same Home rebuilt around open positions, P&L and the safety banner.
-5. Under **Navigation bar**, switch to **Proposed** to compare the bar: Activity replaces Social, and the + menu moves into search in the header. Link straight to it with `/home?nav=proposed`.
-6. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
+5. Open **Explore**: the front page starts from the tokens this person holds, adds up to three picks that say why they are there, then ends. The rooms are Trade, Predict, Follow and Visit. Search for "send" to see the action come before the token with the same name.
+6. Under **When things go wrong**, step through loading, a network down, delayed prices, offline and can't load. Works on Home and Explore.
+7. Under **Navigation bar**, switch to **Proposed** to compare the bar: Activity replaces Social, and the + menu moves into search in the header. Link straight to it with `/home?nav=proposed`. Add `user=trader` or `condition=offline` to set those too.
+8. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
 
 ## Run it
 
@@ -44,7 +46,7 @@ npm run lint
 | Route | What it is |
 | --- | --- |
 | `/home` | The redesigned Home. Layout changes with the user state (New, Holder, Trader). Pull down to refresh, tap the balance to hide amounts |
-| `/explore` | Placeholder. Markets, perps and earn live here, not on Home |
+| `/explore` | Things you could own or use. Rooms: `?room=trade`, `predict`, `follow` or `visit`. `?with=op` starts from a token you hold |
 | `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
 | `/token/[symbol]` | Token page: chart, context-sensitive actions, balance by network, activity, market facts, Buy in a sticky footer. Send opens the mocked cross-network Send flow in a sheet |
 | `/buy` | Buy: pick a token, then amount and payment method. `/buy?token=eth` skips the picker |
@@ -66,6 +68,8 @@ npm run lint
 - `src/lib/actions.ts`: the single action list used by both the + menu and the shortcut row, with per-state default shortcuts.
 - `src/data/mock.ts`: typed mock data for New, Holder and Trader.
 - `src/lib/balanceService.ts`: fake balance service. Every screen reads money from `usePortfolio()`, which derives totals from line items and simulates a 600ms load (skeletons show meanwhile, never $0).
+- `src/components/explore/`: one file per Explore room, plus search. `src/data/explore.ts` holds its sample traders, sites and markets, all made up.
+- `src/lib/condition.ts`, `src/components/ConditionNotice.tsx`: failure states and their wording, shared by Home and Explore.
 - `src/lib/format.ts`: number formatting.
 - `src/components/home/BeforeHome.tsx` and `src/lib/beforeProblems.ts`: the annotated Before view shown when Demo controls is set to Before.
 - `src/components/history/HistoryList.tsx`, `src/components/home/NotificationsSheet.tsx`: History (clock) and Notifications (bell).

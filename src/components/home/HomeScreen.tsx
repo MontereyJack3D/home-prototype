@@ -15,6 +15,8 @@ import dynamic from "next/dynamic";
 import { AccountSheet, MenuSheet } from "@/components/home/HeaderSheets";
 import { Header } from "@/components/Header";
 import { BalanceBlock, HIDDEN } from "@/components/BalanceBlock";
+import { ConditionBanner, LoadError } from "@/components/ConditionNotice";
+import { CONDITION_COPY, WORKS_OFFLINE } from "@/lib/condition";
 import { SystemBanner } from "@/components/SystemBanner";
 import { PendingPill } from "@/components/PendingPill";
 import { ShortcutRow } from "@/components/ShortcutRow";
@@ -54,8 +56,11 @@ export function HomeScreen() {
   const navVersion = useAppStore((s) => s.navVersion);
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
-  const { data, loading, refreshing, refresh } = usePortfolio();
-  const updatedLabel = useFreshness(data?.loadedAt);
+  const condition = useAppStore((s) => s.condition);
+  const { data, loading: fetching, refreshing, refresh } = usePortfolio();
+  const loading = fetching || condition === "loading";
+  const freshness = useFreshness(data?.loadedAt);
+  const updatedLabel = CONDITION_COPY[condition]?.age ?? freshness;
   const unread = useUnreadCount(data);
   const notices = useNotificationsSheet(data);
   const [sheet, setSheet] = useState<"account" | "menu" | null>(null);
@@ -99,11 +104,15 @@ export function HomeScreen() {
 
       <PullToRefresh onRefresh={refresh} refreshing={refreshing}>
         <main className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-6">
-          {loading || !data ? (
+          {condition === "error" ? (
+            <LoadError what="your balance" showReceive />
+          ) : loading || !data ? (
             <LoadingHome balance={balance} />
           ) : showBefore ? (
             <BeforeHome data={data} balance={balance} />
-          ) : userState === "new" ? (
+          ) : null}
+          {!showBefore && data && !loading && condition !== "error" && <ConditionBanner />}
+          {showBefore || !data || loading || condition === "error" ? null : userState === "new" ? (
             <NewHome data={data} balance={balance} />
           ) : userState === "holder" ? (
             <HolderHome data={data} balance={balance} />
@@ -292,6 +301,12 @@ function useRunAction() {
   };
 }
 
+/** Offline, only Receive still works. */
+function usePaused(shortcuts: ActionId[]) {
+  const offline = useAppStore((s) => s.condition === "offline");
+  return offline ? shortcuts.filter((id) => !WORKS_OFFLINE.includes(id)) : [];
+}
+
 // ---------- Holder ----------
 
 function HolderHome({ data, balance }: HomeProps) {
@@ -299,6 +314,7 @@ function HolderHome({ data, balance }: HomeProps) {
   const privacy = useAppStore((s) => s.privacyMode);
   const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
   const runShortcut = useRunAction();
+  const paused = usePaused(shortcuts);
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
 
   return (
@@ -307,7 +323,7 @@ function HolderHome({ data, balance }: HomeProps) {
       <SafetyAlerts data={data} />
       <Pending />
 
-      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption={navVersion === "proposed" ? "Your 4 shortcuts · search for everything else" : "Your 4 shortcuts · everything else is in +"} />
+      <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} caption={navVersion === "proposed" ? "Your 4 shortcuts · search for everything else" : "Your 4 shortcuts · everything else is in +"} />
 
       {/* Only worth a bar when the money is split. A first purchase is one slice. */}
       {data.totals.predictionsUsd > 0 && data.totals.tokensUsd > 0 && (
@@ -405,6 +421,7 @@ function TraderHome({ data, balance }: HomeProps) {
   const privacy = useAppStore((s) => s.privacyMode);
   const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
   const runShortcut = useRunAction();
+  const paused = usePaused(shortcuts);
   const [marginFor, setMarginFor] = useState<Perp | null>(null);
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
   const markPrice = (asset: string) => data.watchlist.find((w) => w.ticker === asset)?.priceUsd;
@@ -417,7 +434,7 @@ function TraderHome({ data, balance }: HomeProps) {
       <SafetyAlerts data={data} />
       <Pending />
 
-      <ShortcutRow actions={shortcuts} onSelect={runShortcut} caption={navVersion === "proposed" ? "Picked for how you trade · change them in search" : "Picked for how you trade · change them in +"} />
+      <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} caption={navVersion === "proposed" ? "Picked for how you trade · change them in search" : "Picked for how you trade · change them in +"} />
 
       <section aria-labelledby="open-h" className="space-y-2">
         <SectionHeader id="open-h" title="Open positions" value={money(positionsUsd)} />

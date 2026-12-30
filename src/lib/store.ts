@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { DEFAULT_SHORTCUTS, type ActionId } from "@/lib/actions";
 import { MOCK, type PendingTx, type UsageCounts, type UserState } from "@/data/mock";
+import type { Condition } from "@/lib/condition";
 import { pendingLabel, type FirstMove } from "@/lib/firstMove";
 
 export type { PendingTx, UserState };
@@ -72,6 +73,12 @@ type AppState = {
   navVersion: NavVersion;
   setNavVersion: (v: NavVersion) => void;
 
+  /** Demo only: what is going wrong, if anything. Not saved. */
+  condition: Condition;
+  setCondition: (c: Condition) => void;
+  /** "Try again": show loading briefly, then recover. */
+  retryCondition: () => void;
+
   /** Demo controls: picking a persona always shows that persona, so it clears any first move. */
   setUserState: (s: UserState) => void;
   completeOnboarding: (move: FirstMove) => void;
@@ -113,6 +120,15 @@ export const useAppStore = create<AppState>()(
   navVersion: "current",
   // The Before view has its own bar, so picking a bar always leaves it.
   setNavVersion: (navVersion) => set({ navVersion, showBefore: false }),
+
+  condition: "normal",
+  setCondition: (condition) => set({ condition, showBefore: false }),
+  retryCondition: () => {
+    set({ condition: "loading" });
+    setTimeout(() => {
+      if (get().condition === "loading") set({ condition: "normal" });
+    }, 900);
+  },
 
   // Switching state loads that user's in-flight transaction, if any.
   setUserState: (userState) =>
@@ -164,6 +180,7 @@ export const useAppStore = create<AppState>()(
       forcedSuggestion: null,
       seenNotifications: [],
       sessionTx: [],
+      condition: "normal",
       pendingTx: MOCK[s.userState].pendingTx,
     })),
   unpinShortcut: (id) =>

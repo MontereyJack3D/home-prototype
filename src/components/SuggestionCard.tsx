@@ -40,10 +40,11 @@ export function SuggestionCard({ suggestion: s, onReview, onNotNow }: Suggestion
         <button
           type="button"
           onClick={onReview}
-          aria-label={`Review: ${s.cta}`}
+          aria-label={s.kind === "general" ? s.cta : `Review: ${s.cta}`}
           className="min-h-[44px] flex-1 rounded-pill bg-accent px-4 text-sm font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          Review
+          {/* A trade gets reviewed. Everything else says what the button does. */}
+          {s.kind === "general" ? s.cta : "Review"}
         </button>
         {!safety && (
           <button

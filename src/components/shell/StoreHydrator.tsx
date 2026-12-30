@@ -1,16 +1,23 @@
 "use client";
 
 import { useEffect } from "react";
+import { isCondition } from "@/lib/condition";
 import { useAppStore } from "@/lib/store";
 
 /**
  * Loads saved demo state from localStorage once the app has mounted.
- * A link can pick the bar: /home?nav=proposed or /home?nav=current.
+ * A link can set the demo up: ?nav=proposed, ?user=trader and ?condition=offline,
+ * alone or together, on any screen.
  */
 export function StoreHydrator() {
   useEffect(() => {
     void Promise.resolve(useAppStore.persist.rehydrate()).then(() => {
-      const nav = new URLSearchParams(window.location.search).get("nav");
+      const params = new URLSearchParams(window.location.search);
+      const user = params.get("user");
+      if (user === "new" || user === "holder" || user === "trader") useAppStore.getState().setUserState(user);
+      const condition = params.get("condition");
+      if (isCondition(condition)) useAppStore.getState().setCondition(condition);
+      const nav = params.get("nav");
       if (nav === "proposed" || nav === "current") useAppStore.getState().setNavVersion(nav);
     });
   }, []);

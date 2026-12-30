@@ -6,6 +6,7 @@ import { derivePortfolio, usePortfolio } from "@/lib/balanceService";
 import { formatUsd } from "@/lib/format";
 import { useSuggestions } from "@/lib/useSuggestions";
 import type { RuleResult } from "@/lib/suggestions";
+import { CONDITIONS } from "@/lib/condition";
 import { BEFORE_PROBLEMS } from "@/lib/beforeProblems";
 
 const STATES: { id: UserState; label: string; hint: string }[] = [
@@ -79,6 +80,8 @@ function ControlsTab() {
   const setShowBefore = useAppStore((s) => s.setShowBefore);
   const navVersion = useAppStore((s) => s.navVersion);
   const setNavVersion = useAppStore((s) => s.setNavVersion);
+  const condition = useAppStore((s) => s.condition);
+  const setCondition = useAppStore((s) => s.setCondition);
   const resetDemo = useAppStore((s) => s.resetDemo);
   const firstMove = useAppStore((s) => s.firstMove);
 
@@ -133,6 +136,29 @@ function ControlsTab() {
             );
           })}
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 id="cond-h" className="text-sm font-medium text-secondary">When things go wrong</h3>
+        <div role="radiogroup" aria-labelledby="cond-h" className="grid grid-cols-2 gap-2">
+          {CONDITIONS.map((c) => {
+            const active = c.id === condition;
+            return (
+              <button
+                key={c.id}
+                role="radio"
+                aria-checked={active}
+                onClick={() => setCondition(c.id)}
+                className={`min-h-[44px] rounded-card border px-3 py-2 text-left text-sm transition-colors ${
+                  active ? "border-accent bg-raised" : "border-border hover:bg-raised"
+                }`}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-sm text-muted">{CONDITIONS.find((c) => c.id === condition)?.hint}. Works on Home and Explore.</p>
       </section>
 
       <section className="flex flex-col gap-3">

@@ -260,6 +260,28 @@ export const RULES: SuggestionRule[] = [
     sample: { ticker: "SOL", dir: "up", pct: "6.2%" },
   },
   {
+    id: "use-a-token",
+    name: "Things to do with a token you hold",
+    states: ["holder"],
+    type: "growth",
+    kind: "general",
+    rank: 45,
+    metric: "action_after_suggestion",
+    trigger: ({ p }) => {
+      // ETH and stablecoins have their own rules. This is for the token people buy and then leave.
+      const t = p.tokens.find((x) => x.symbol !== "eth" && !STABLES.has(x.symbol) && !x.unverified && x.valueUsd >= 2);
+      if (!t) return miss("No other token worth $2 or more");
+      return hit(`Holds ${usd(t.valueUsd)} of ${t.ticker} and hasn't used it`, { symbol: t.symbol, ticker: t.ticker, value: usd(t.valueUsd) });
+    },
+    copy: (v) => ({
+      title: `What you can do with your ${v.ticker}`,
+      body: v.symbol === "op" ? "Swap it, lend it, or vote with it. See what each one involves first." : "See your options, and what each one involves.",
+    }),
+    cta: "See my options",
+    href: (v) => `/explore?with=${v.symbol}`,
+    sample: { symbol: "op", ticker: "OP", value: "$4.83" },
+  },
+  {
     id: "idle-stable-to-musd",
     name: "Idle stablecoins to mUSD",
     states: ["holder", "trader"],
