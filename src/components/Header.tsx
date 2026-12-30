@@ -11,7 +11,7 @@ export type HeaderProps = {
   unreadNotifications?: number;
   onAccountClick?: () => void;
   historyHref?: string;
-  /** When set, search takes the place of History with the proposed bar, where Activity is a tab. */
+  /** When set, shows search. With the current bar it sits beside History; with the proposed bar Activity is a tab, so there is no History. */
   searchHref?: string;
   onNotificationsClick?: () => void;
   onMenuClick?: () => void;
@@ -19,7 +19,7 @@ export type HeaderProps = {
   sticky?: boolean;
 };
 
-/** Account switcher on the left; History, Notifications, Menu on the right. All 44px targets. */
+/** Account switcher on the left, where a long name is cut short; Search, History, Notifications, Menu on the right. All 44px targets. */
 export function Header({
   accountName,
   unreadNotifications = 0,
@@ -45,30 +45,24 @@ export function Header({
         type="button"
         onClick={onAccountClick}
         aria-label={accountName ? `Account: ${accountName}. Switch account` : "Switch account"}
-        className="flex min-h-[44px] items-center gap-2 rounded-pill px-3 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+        className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-pill px-3 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
       >
-        <span aria-hidden className="h-7 w-7 rounded-full bg-gradient-to-br from-accent to-gain" />
+        <span aria-hidden className="h-7 w-7 shrink-0 rounded-full bg-gradient-to-br from-accent to-gain" />
         {accountName ? (
-          <span className="font-medium">{accountName}</span>
+          <span className="truncate font-medium">{accountName}</span>
         ) : (
           <Skeleton className="h-4 w-20" />
         )}
-        <ChevronDownIcon size={16} className="text-muted" />
+        <ChevronDownIcon size={16} className="shrink-0 text-muted" />
       </button>
 
-      <div className="flex items-center">
-        {searchHref ? (
-          <ByNav
-            current={history}
-            proposed={
-              <IconButton label="Search or do anything" href={searchHref}>
-                <SearchIcon />
-              </IconButton>
-            }
-          />
-        ) : (
-          history
+      <div className="flex shrink-0 items-center">
+        {searchHref && (
+          <IconButton label="Search or do anything" href={searchHref}>
+            <SearchIcon />
+          </IconButton>
         )}
+        {searchHref ? <ByNav current={history} /> : history}
         <IconButton
           label={
             unreadNotifications > 0

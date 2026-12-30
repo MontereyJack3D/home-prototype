@@ -10,7 +10,7 @@ Public: anyone with the address can open it. Open it on a laptop so Demo control
 
 ## Two-minute demo
 
-Open it on a laptop, so Demo controls show beside the phone. Start with **Reset every balance, pin and setting** at the bottom of the panel, and pick **Proposed** under Navigation bar.
+Open it on a laptop, so Demo controls show beside the phone. Start with **Reset every balance, pin and setting** at the bottom of the panel. That also brings back the proposed navigation bar, which is the default.
 
 1. **New (25 seconds).** Pick **New**. Home has one job: get set up. Tap **Add funds**, buy $50 of ETH, and go Home. The same screen has rebuilt itself around what this person now holds.
 2. **Holder (45 seconds).** Pick **Holder**. Balance first, then the four shortcuts, then only what they own. Scroll to the suggestion about OP and tap **See my options**. Explore opens on OP: swap it, lend it or vote with it, each with its catch. Tap **Vote with it**, vote, and read the receipt: no fee, nothing left the wallet.
@@ -32,7 +32,7 @@ Add these to any address, alone or together, to set the demo up from a link: `/h
 | Option | Values |
 | --- | --- |
 | `user` | `new`, `holder`, `trader` |
-| `nav` | `current`, `proposed` |
+| `nav` | `current`, `proposed` (default) |
 | `device` | `mobile`, `extension` |
 | `condition` | `normal`, `loading`, `network`, `stale`, `offline`, `error` |
 
@@ -65,7 +65,7 @@ npm run lint
 | `/home` | The redesigned Home. Layout changes with the user state (New, Holder, Trader). Pull down to refresh, tap the balance to hide amounts |
 | `/explore` | Things you could own or use. Rooms: `?room=trade`, `predict`, `follow` or `visit`. `?with=op` starts from a token you hold |
 | `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
-| `/search` | Search for actions, what you own, places, accounts and the market. Opens as a sheet from the search icon on Home, Money and Activity with the proposed bar; a direct load shows it as a page |
+| `/search` | Search for actions, what you own, places, accounts and the market. Opens as a sheet from the search icon on Home, Money and Activity with the proposed bar, and on Home with the current one; a direct load shows it as a page |
 | `/token/[symbol]` | Token page: chart, context-sensitive actions, balance by network, activity, market facts, Buy in a sticky footer. Every tile opens its flow with the token filled in |
 | `/buy` | Buy: pick a token, then amount and payment method. `/buy?token=eth` skips the picker |
 | `/swap` | Swap, including between networks. `?from=op&to=eth` fills it in, `?mode=bridge` moves one token to another network |

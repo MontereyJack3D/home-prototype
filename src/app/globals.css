@@ -68,11 +68,11 @@ body {
 }
 
 /* Which bottom bar to show before saved state has loaded. See ByNav and NavScript. */
-.only-current,
-html[data-nav="proposed"] .only-proposed {
+.only-proposed,
+html[data-nav="current"] .only-current {
   display: contents;
 }
-.only-proposed,
-html[data-nav="proposed"] .only-current {
+.only-current,
+html[data-nav="current"] .only-proposed {
   display: none;
 }

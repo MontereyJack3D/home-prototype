@@ -251,7 +251,7 @@ export const useAppStore = create<AppState>()(
         locked: false,
         setLocked: (locked) => set({ locked }),
         showBefore: false,
-        navVersion: "current",
+        navVersion: "proposed",
         // The Before view has its own bar, so picking a bar always leaves it.
         setNavVersion: (navVersion) => set({ navVersion, showBefore: false }),
 
@@ -310,6 +310,7 @@ export const useAppStore = create<AppState>()(
             usage: seedUsage(),
             dismissedSuggestions: {},
             settings: SETTINGS,
+            navVersion: "proposed",
             privacyMode: false,
             forcedSuggestion: null,
             seenNotifications: [],
