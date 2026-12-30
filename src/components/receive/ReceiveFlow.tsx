@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { marketBySymbol, RECEIVE_NETWORKS, shortAddress } from "@/lib/market";
+import { marketBySymbol, receiveNetworks, shortAddress } from "@/lib/market";
+import { useAddress } from "@/lib/balanceService";
 import { BottomSheet } from "@/components/BottomSheet";
 import { FakeQr } from "@/components/receive/FakeQr";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { BackHeader } from "@/components/ui/BackHeader";
 import { CheckIcon, ChevronDownIcon, CopyIcon, QrIcon, ShareIcon } from "@/components/icons";
 
@@ -20,7 +22,7 @@ function networkNames(group: AddressGroup): string {
   return `Networks ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-function groupByAddress(nets: typeof RECEIVE_NETWORKS): AddressGroup[] {
+function groupByAddress(nets: ReturnType<typeof receiveNetworks>): AddressGroup[] {
   const groups: AddressGroup[] = [];
   for (const { address, network, note } of nets) {
     const found = groups.find((g) => g.address === address);
@@ -39,7 +41,9 @@ function groupByAddress(nets: typeof RECEIVE_NETWORKS): AddressGroup[] {
 export function ReceiveFlow() {
   const symbol = useSearchParams().get("token");
   const m = symbol ? marketBySymbol(symbol) : undefined;
-  const nets = m ? RECEIVE_NETWORKS.filter((n) => m.networks.includes(n.network)) : RECEIVE_NETWORKS;
+  const address = useAddress();
+  const all = address ? receiveNetworks(address) : [];
+  const nets = m ? all.filter((n) => m.networks.includes(n.network)) : all;
   const [main, ...others] = groupByAddress(nets);
   const what = m ? m.ticker : "crypto";
   const [copied, setCopied] = useState<string | null>(null);
@@ -60,6 +64,7 @@ export function ReceiveFlow() {
     <>
       <BackHeader title={m ? `Receive ${m.ticker}` : "Receive"} subtitle="Your address" center />
       <main className="flex flex-col gap-4 px-4 pb-8">
+        {!main && <Skeleton className="h-96 w-full" />}
         {main && (
           <section aria-label="Your address" className="rounded-card border border-border bg-surface p-4">
             <Coverage group={main} />

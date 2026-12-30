@@ -12,7 +12,8 @@ import { actionById, type ActionId } from "@/lib/actions";
 import { NotificationsSheet, useNotificationsSheet, useUnreadCount } from "@/components/home/NotificationsSheet";
 import dynamic from "next/dynamic";
 
-import { AccountSheet, MenuSheet } from "@/components/home/HeaderSheets";
+import { AccountSheet } from "@/components/home/AccountSheet";
+import { MenuSheet } from "@/components/home/HeaderSheets";
 import { Header } from "@/components/Header";
 import { BalanceBlock, HIDDEN } from "@/components/BalanceBlock";
 import { ConditionBanner, LoadError } from "@/components/ConditionNotice";
@@ -40,6 +41,7 @@ import {
   TargetIcon,
   type IconComponent,
 } from "@/components/icons";
+import { primaryCls, secondaryCls } from "@/components/flow/kit";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 
 // The Before view is a demo comparison: loaded only when it is switched on (Demo controls preloads it).
@@ -66,7 +68,7 @@ export function HomeScreen() {
   const notices = useNotificationsSheet(data);
   const [sheet, setSheet] = useState<"account" | "menu" | null>(null);
 
-  const balance = (
+  const block = (
     <BalanceBlock
       totalUsd={loading || !data ? null : data.totals.totalUsd}
       changeUsd={data?.stated.todayChangeUsd}
@@ -77,7 +79,7 @@ export function HomeScreen() {
       refreshing={refreshing}
       showChange={userState !== "new" && !!data?.stated.todayChangeUsd}
       extra={
-        data && userState === "trader" ? (
+        data && userState === "trader" && (data.perps?.positions.length || data.predictions.length) ? (
           <p className="mt-1 text-sm text-secondary">
             Open P&amp;L{" "}
             <span className={privacy ? "text-muted" : pnlColor(data.totals.openPnlUsd)}>
@@ -87,6 +89,25 @@ export function HomeScreen() {
         ) : undefined
       }
     />
+  );
+
+  // One line for everything, wherever it is kept. Skipped when it would repeat the balance.
+  const allAccounts = data && !showBefore && data.allUsd !== data.totals.totalUsd && (
+    <button
+      type="button"
+      onClick={() => setSheet("account")}
+      className="-mt-1 -mb-3 flex min-h-[44px] items-center gap-1 rounded-card text-sm text-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      {privacy ? HIDDEN : formatUsd(data.allUsd)} across all accounts
+      <ChevronRightIcon size={14} className="text-muted" />
+    </button>
+  );
+
+  const balance = (
+    <div>
+      {block}
+      {allAccounts}
+    </div>
   );
 
   return (
@@ -115,6 +136,8 @@ export function HomeScreen() {
           {!showBefore && data && !loading && condition !== "error" && <ConditionBanner />}
           {showBefore || !data || loading || condition === "error" ? null : data.fresh ? (
             <NewHome data={data} balance={balance} />
+          ) : data.totals.totalUsd === 0 && data.tokens.length === 0 && data.collectibles.length === 0 ? (
+            <EmptyAccountHome data={data} balance={balance} />
           ) : userState !== "trader" ? (
             <HolderHome data={data} balance={balance} />
           ) : (
@@ -318,6 +341,36 @@ function usePaused(shortcuts: ActionId[]) {
   return offline ? shortcuts.filter((id) => !WORKS_OFFLINE.includes(id)) : [];
 }
 
+// ---------- An account with nothing in it yet ----------
+
+function EmptyAccountHome({ data, balance }: HomeProps) {
+  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
+  const runShortcut = useRunAction();
+  const paused = usePaused(shortcuts);
+  return (
+    <>
+      <div className="pt-2">{balance}</div>
+      <SafetyAlerts data={data} />
+      <Pending />
+      <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} />
+      <section className="rounded-card border border-border bg-surface p-4">
+        <h2 className="font-display text-lg font-semibold">Nothing in {data.accountName} yet</h2>
+        <p className="mt-1 text-sm text-secondary">Add funds, or move some in from another of your accounts.</p>
+        <div className="mt-4 flex flex-col gap-2">
+          <Link href="/buy" className={primaryCls}>
+            Add funds
+          </Link>
+          <Link href="/receive" className={secondaryCls}>
+            Show this account&apos;s address
+          </Link>
+        </div>
+      </section>
+      <Watchlist data={data} />
+      <ExploreLink label="Find markets and earn in Explore" />
+    </>
+  );
+}
+
 // ---------- Holder ----------
 
 function HolderHome({ data, balance }: HomeProps) {
@@ -450,7 +503,7 @@ function TraderHome({ data, balance }: HomeProps) {
 
       <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} caption={navVersion === "proposed" ? "Picked for how you trade · change them in search" : "Picked for how you trade · change them in +"} />
 
-      <section aria-labelledby="open-h" className="space-y-2">
+      {(!!data.perps?.positions.length || data.predictions.length > 0) && <section aria-labelledby="open-h" className="space-y-2">
         <SectionHeader id="open-h" title="Open positions" value={money(positionsUsd)} />
         {data.perps?.positions.map((p) => (
           <PositionCard
@@ -465,12 +518,12 @@ function TraderHome({ data, balance }: HomeProps) {
         {data.predictions.map((p) => (
           <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} />
         ))}
-      </section>
+      </section>}
 
-      <section aria-labelledby="tokens-h">
+      {data.tokens.length > 0 && <section aria-labelledby="tokens-h">
         <SectionHeader id="tokens-h" title="Tokens" value={money(data.totals.tokensUsd)} />
         <TokenList tokens={data.tokens} privacy={privacy} />
-      </section>
+      </section>}
 
       <Collectibles data={data} />
       <Watchlist data={data} />
@@ -502,19 +555,20 @@ function Watchlist({ data }: { data: Portfolio }) {
         {data.watchlist.map((w) => (
           <li key={w.ticker}>
             <Link href={`/token/${w.ticker.toLowerCase()}`} className="flex min-h-[52px] items-center justify-between rounded-card focus-visible:outline-2 focus-visible:outline-accent">
-            <span className="font-medium">{w.ticker}</span>
-            <span className="text-right">
-              <span className="block font-display">{formatPrice(w.priceUsd)}</span>
-              <span className={`block text-xs ${pnlColor(w.changePct)}`}>
-                {w.changePct > 0 ? "+" : ""}
-                {w.changePct.toFixed(2)}% today
+              <span className="font-medium">{w.ticker}</span>
+              <span className="text-right">
+                <span className="block font-display">{formatPrice(w.priceUsd)}</span>
+                <span className={`block text-xs ${pnlColor(w.changePct)}`}>
+                  {w.changePct > 0 ? "+" : ""}
+                  {w.changePct.toFixed(2)}% today
+                </span>
               </span>
-            </span>
-          </Link></li>
+            </Link>
+          </li>
         ))}
       </ul>
     </section>
-    );
+  );
 }
 
 /** Only when there are some. */

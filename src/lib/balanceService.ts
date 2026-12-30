@@ -114,7 +114,7 @@ export function derivePortfolio(state: UserState, p: Persona, loadedAt = 0, inFl
   const openPnlUsd = sum([...items.predictions.map((x) => x.pnlUsd), ...(items.perps?.positions.map((x) => x.pnlUsd) ?? [])]);
 
   const mineDone = p.ledger.filter((e) => e.accountId === acct.id);
-  const started = p.ledger.some((e) => e.effects.length > 0);
+  const started = p.ledger.some((e) => e.effects.some((x) => x.t !== "collectible" && !(x.t === "token" && x.qty === 0)));
   const change = base.stated.todayChangeUsd;
   const signals = { ...DEFAULT_SIGNALS, ...base.signals };
 
@@ -134,7 +134,7 @@ export function derivePortfolio(state: UserState, p: Persona, loadedAt = 0, inFl
       ...p.ledger.flatMap((e) => arrivedFromOwn(e, acct.id, seeds.find((a) => a.id === e.accountId), p)),
       ...base.transactions.map((t) => ({ ...t, at: loadedAt - t.minsAgo * 60_000 })),
     ].sort((x, y) => y.at - x.at),
-    fresh: state === "new" && totalUsd === 0 && moneyUsd === 0 && items.collectibles.length === 0,
+    fresh: state === "new" && !started && items.tokens.length + items.collectibles.length === 0,
     firstSession: state === "new",
     stated: {
       ...base.stated,
@@ -263,6 +263,16 @@ export function usePortfolio() {
   const ready = hydrated && loadedAt !== undefined;
   const data = useMemo(() => (ready ? derivePortfolio(userState, persona, loadedAt) : null), [ready, userState, persona, loadedAt]);
   return { data, loading: data === null, refreshing: busy && data !== null, refresh: load };
+}
+
+/** The current account's address. Needs no balances, so it works offline. Null until saved state has loaded. */
+export function useAddress(): string | null {
+  const userState = useAppStore((s) => s.userState);
+  const persona = useAppStore((s) => s.personas[s.userState]);
+  const hydrated = useAppStore((s) => s.hydrated);
+  if (!hydrated) return null;
+  const seeds = accountSeeds(userState, persona);
+  return (seeds.find((a) => a.id === persona.accountId) ?? seeds[0]).address;
 }
 
 /** The same account with everything in flight already taken off. Every spending flow reads this. */

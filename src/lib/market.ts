@@ -338,11 +338,18 @@ export const BUYABLE = ["musd", "eth", "btc", "sol", "usdc", "usdt", "dai", "lin
 export const EVM_ADDRESS = "0x7ac3e19b4f2d0c85a6e9b31d7f04c2e8b5d10576";
 export const S_ADDRESS = "7xKp3QmR9vT2wYbN5cL8dF4gH6jA1sE3uZ0oWq9iMnB";
 
-export const RECEIVE_NETWORKS: { network: string; address: string; note: string }[] = [
-  { network: "Network A", address: EVM_ADDRESS, note: "Main network. Higher fees." },
-  { network: "Network B", address: EVM_ADDRESS, note: "Low fees" },
-  { network: "Network C", address: EVM_ADDRESS, note: "Low fees" },
-  { network: "Network S", address: S_ADDRESS, note: "Different address format" },
+/** Each account has its own. Made up from the main one so it stays the same every time. */
+const sAddress = (address: string) => {
+  if (address === EVM_ADDRESS) return S_ADDRESS;
+  const by = (parseInt(address.slice(2, 8), 16) % (S_ADDRESS.length - 1)) + 1;
+  return S_ADDRESS.slice(by) + S_ADDRESS.slice(0, by);
+};
+
+export const receiveNetworks = (address: string): { network: string; address: string; note: string }[] => [
+  { network: "Network A", address, note: "Main network. Higher fees." },
+  { network: "Network B", address, note: "Low fees" },
+  { network: "Network C", address, note: "Low fees" },
+  { network: "Network S", address: sAddress(address), note: "Different address format" },
 ];
 
 export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-5)}`;

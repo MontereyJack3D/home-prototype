@@ -1,34 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import type { Portfolio } from "@/lib/balanceService";
-import { formatUsd } from "@/lib/format";
 import { useAppStore } from "@/lib/store";
-import { HIDDEN } from "@/components/BalanceBlock";
 import { BottomSheet } from "@/components/BottomSheet";
-import { CheckIcon, ChevronRightIcon, ClockIcon, ShieldIcon, InfoIcon, MenuIcon } from "@/components/icons";
-
-/** From the account name in the header. One account in this prototype. */
-export function AccountSheet({ open, onClose, data }: { open: boolean; onClose: () => void; data: Portfolio | null }) {
-  const privacy = useAppStore((s) => s.privacyMode);
-  return (
-    <BottomSheet open={open} onClose={onClose} title="Accounts" inPhoneFrame>
-      {data && (
-        <div className="flex min-h-[56px] items-center gap-3 rounded-card border border-accent bg-raised px-3">
-          <span aria-hidden className="h-8 w-8 rounded-full bg-gradient-to-br from-accent to-gain" />
-          <span className="flex-1">
-            <span className="block font-medium">{data.accountName}</span>
-            <span className="block text-sm text-muted">{privacy ? HIDDEN : formatUsd(data.totals.totalUsd)}</span>
-          </span>
-          <CheckIcon size={18} className="text-accent" aria-label="Current account" />
-        </div>
-      )}
-      <p className="mt-4 pb-2 text-sm text-muted">
-        Adding or importing another account is not part of this prototype.
-      </p>
-    </BottomSheet>
-  );
-}
+import { ChevronRightIcon, ClockIcon, ShieldIcon, InfoIcon, MenuIcon } from "@/components/icons";
 
 const MENU = [
   { label: "Security and privacy", hint: "Recovery phrase, approvals, passcode", Icon: ShieldIcon },

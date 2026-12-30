@@ -67,6 +67,12 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - Batch sell lists tokens under $1 with the total and the fee, and warns when fees take 5% or more. Unverified tokens are never included.
 - Digital dollars always live in the Money account, whichever way they were bought.
 
+## Accounts
+- Tapping the account name opens every account. "All accounts" is one true total at the top. The Money account belongs to the person, not to one account, so it is counted once, on its own line.
+- Tapping an account switches Home, Activity, Explore and Receive to it. A small line under the Home balance shows the total across all accounts, when it differs from the balance.
+- Names are never the same twice: a taken name offers a free one. Importing never accepts typed words. It shows made-up ones and says so.
+- With more than five accounts, a search finds one by name or address.
+
 ## Suggestion slots
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.
 - Growth: one card after the token list, never above holdings. "Not now" mutes that type for 14 days.

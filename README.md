@@ -90,4 +90,5 @@ npm run lint
 - `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, move the rest) and its fee. `src/lib/swapRoute.ts` does the same for swaps, with price impact.
 - `src/lib/recipients.ts`: checks who a send is going to, including look-alike addresses.
 - `src/data/accounts.ts`: accounts, contacts and the Money account for each user.
+- `src/components/home/AccountSheet.tsx`, `src/lib/accountNames.ts`: the account hub: totals, switching, create, import and rename.
 - `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.
