@@ -20,7 +20,7 @@ export type SuggestionContext = {
   state: UserState;
   p: Portfolio;
   signals: Signals;
-  /** True right after onboarding: the account is one first move old. */
+  /** This person started with an empty wallet in this demo. */
   firstSession: boolean;
 };
 
@@ -166,6 +166,7 @@ export const RULES: SuggestionRule[] = [
     metric: "stranded_funds_moved",
     trigger: ({ p, signals }) => {
       for (const t of p.tokens) {
+        if (t.assumedNetwork) continue;
         const odd = t.networks?.find((n) => !signals.usualNetworks.includes(n.network));
         if (odd)
           return hit(`${t.ticker} on ${odd.network}, which this account rarely uses`, {
@@ -215,8 +216,8 @@ export const RULES: SuggestionRule[] = [
     kind: "leverage",
     rank: 30,
     metric: "stop_loss_adoption",
-    trigger: ({ p, signals }) => {
-      const pos = p.perps?.positions.find((x) => !signals.stopLossOn.includes(x.id));
+    trigger: ({ p }) => {
+      const pos = p.perps?.positions.find((x) => x.stopLoss === undefined);
       if (!pos) return miss("Every open position has a stop loss");
       return hit(`${pos.asset} ${pos.side.toLowerCase()} has no stop loss`, {
         asset: pos.asset,
@@ -434,7 +435,7 @@ export function buildContext(p: Portfolio): SuggestionContext {
     state: p.userState,
     p,
     signals: { ...DEFAULT_SIGNALS, ...p.signals },
-    firstSession: !!p.firstMoveAt,
+    firstSession: p.firstSession,
   };
 }
 

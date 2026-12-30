@@ -24,7 +24,7 @@ export function TokenList({ tokens, privacy }: { tokens: Token[]; privacy: boole
   const flagged = small.filter((t) => t.unverified).length;
 
   const row = (t: Token) => (
-    <TokenRow key={t.symbol} token={t} href={t.unverified ? undefined : `/token/${t.symbol}`} privacy={privacy} />
+    <TokenRow key={t.symbol} token={t} href={t.inMoney ? "/money" : t.unverified ? undefined : `/token/${t.symbol}`} privacy={privacy} />
   );
 
   return (

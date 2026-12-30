@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAppStore, type NavVersion, type UserState } from "@/lib/store";
-import { derivePortfolio, usePortfolio } from "@/lib/balanceService";
+import { startingPortfolio, usePortfolio } from "@/lib/balanceService";
 import { formatUsd } from "@/lib/format";
 import { useSuggestions } from "@/lib/useSuggestions";
 import type { RuleResult } from "@/lib/suggestions";
@@ -12,8 +12,8 @@ import { BEFORE_PROBLEMS } from "@/lib/beforeProblems";
 const STATES: { id: UserState; label: string; hint: string }[] = [
   { id: "new", label: "New", hint: "Empty wallet, first session" },
   // Totals come from the balance service so they always match the phone.
-  { id: "holder", label: "Holder", hint: `${formatUsd(derivePortfolio("holder").totals.totalUsd)}, mostly predictions` },
-  { id: "trader", label: "Trader", hint: `${formatUsd(derivePortfolio("trader").totals.totalUsd)}, open perps` },
+  { id: "holder", label: "Holder", hint: `${formatUsd(startingPortfolio("holder").totals.totalUsd)}, mostly predictions` },
+  { id: "trader", label: "Trader", hint: `${formatUsd(startingPortfolio("trader").totals.totalUsd)}, open perps` },
 ];
 
 const NAVS: { id: NavVersion; label: string; hint: string }[] = [
@@ -83,7 +83,8 @@ function ControlsTab() {
   const condition = useAppStore((s) => s.condition);
   const setCondition = useAppStore((s) => s.setCondition);
   const resetDemo = useAppStore((s) => s.resetDemo);
-  const firstMove = useAppStore((s) => s.firstMove);
+  const restartNew = useAppStore((s) => s.restartNew);
+  const started = useAppStore((s) => s.personas.new.ledger.length + s.personas.new.pending.length > 0);
 
   return (
     <div className="flex flex-1 flex-col gap-8">
@@ -98,7 +99,7 @@ function ControlsTab() {
                 key={s.id}
                 role="radio"
                 aria-checked={active}
-                onClick={() => setUserState(s.id)}
+                onClick={() => (s.id === "new" && active ? restartNew() : setUserState(s.id))}
                 className={`flex min-h-[44px] flex-col items-start rounded-card border px-4 py-3 text-left transition-colors ${
                   active
                     ? "border-accent bg-raised"
@@ -107,7 +108,7 @@ function ControlsTab() {
               >
                 <span className="font-medium">{s.label}</span>
                 <span className="text-sm text-muted">
-                  {s.id === "holder" && firstMove && active ? "Just finished onboarding" : s.hint}
+                  {s.id === "new" && started ? (active ? "Tap again to start over" : "Picks up where you left off") : s.hint}
                 </span>
               </button>
             );
@@ -158,7 +159,7 @@ function ControlsTab() {
             );
           })}
         </div>
-        <p className="text-sm text-muted">{CONDITIONS.find((c) => c.id === condition)?.hint}. Works on Home and Explore.</p>
+        <p className="text-sm text-muted">{CONDITIONS.find((c) => c.id === condition)?.hint}. Works on every screen.</p>
       </section>
 
       <section className="flex flex-col gap-3">
@@ -205,7 +206,7 @@ function ControlsTab() {
           onClick={resetDemo}
           className="min-h-[44px] rounded-card border border-border px-4 text-left text-sm hover:bg-raised"
         >
-          Reset pins, usage and muted suggestions
+          Reset every balance, pin and setting
         </button>
       </section>
 

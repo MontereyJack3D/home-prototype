@@ -152,11 +152,11 @@ function Room({ room, data, onDone }: { room: RoomId; data: Portfolio; onDone: (
     case "trade":
       return <TradeRoom data={data} startKind={TRADE_KINDS.find((k) => k.id === params.get("kind"))?.id ?? "all"} onDone={onDone} />;
     case "predict":
-      return <PredictRoom data={data} openId={open} onDone={onDone} />;
+      return <PredictRoom data={data} openId={open} />;
     case "follow":
       return <FollowRoom userState={data.userState} openId={open} onDone={onDone} />;
     case "visit":
-      return <VisitRoom userState={data.userState} startJob={JOBS.find((j) => j.id === params.get("job"))?.id ?? null} onDone={onDone} />;
+      return <VisitRoom startJob={JOBS.find((j) => j.id === params.get("job"))?.id ?? null} onDone={onDone} />;
     default:
       return <ForYou data={data} withToken={params.get("with")} />;
   }

@@ -6,7 +6,9 @@
  */
 
 import type { UserState } from "@/data/mock";
-import type { MarketInfo } from "@/lib/market";
+import { LOOKALIKE, RWA_MARKET } from "@/lib/market";
+
+export { LOOKALIKE };
 
 export type RoomId = "foryou" | "trade" | "predict" | "follow" | "visit";
 
@@ -128,28 +130,16 @@ export const TRADE_KINDS: { id: TradeKind; label: string }[] = [
 ];
 
 export type Rwa = { symbol: string; ticker: string; name: string; what: string; priceUsd: number; changePct: number };
-export const RWAS: Rwa[] = [
-  { symbol: "rwa-gold", ticker: "GLD", name: "Gold", what: "1 token = 1 troy ounce", priceUsd: 3987.2, changePct: 0.42 },
-  { symbol: "rwa-tbill", ticker: "TB", name: "US Treasury bills", what: "Short-term government debt", priceUsd: 107.64, changePct: 0.01 },
-  { symbol: "rwa-500", ticker: "500", name: "Large US companies", what: "Follows 500 companies", priceUsd: 684.11, changePct: -0.36 },
-];
+export const RWAS: Rwa[] = RWA_MARKET.map((m) => ({
+  symbol: m.symbol,
+  ticker: m.ticker,
+  name: m.name,
+  what: m.rwa!.what,
+  priceUsd: m.priceUsd,
+  changePct: m.changePct["1D"],
+}));
 
 export const PERP_SYMBOLS = ["btc", "eth", "sol"];
-
-/** A token whose name matches an action. Shows that search puts the action first. */
-export const LOOKALIKE: MarketInfo = {
-  symbol: "send",
-  ticker: "SEND",
-  name: "Send",
-  priceUsd: 0.01,
-  changePct: { "1H": 0.1, "1D": 0.65, "1W": -4.2, "1M": -11.8, "1Y": -62.3 },
-  marketCapUsd: 4_100_000,
-  volume24hUsd: 62_000,
-  supply: 410_000_000,
-  athUsd: 0.09,
-  about: "A small token that shares its name with an action. It has nothing to do with sending.",
-  networks: ["Network B"],
-};
 
 // ---------- Predict ----------
 
@@ -165,14 +155,24 @@ export type PredictionMarket = {
   volume: string;
   /** How it is decided, in one line. */
   settles: string;
+  /** False for markets that only show because someone holds them or is starting out. */
+  listed?: boolean;
 };
 
-export const PREDICTIONS: PredictionMarket[] = [
+const ALL_PREDICTIONS: PredictionMarket[] = [
+  { id: "m-49ers", topic: "Sports", question: "49ers win 2027 title", yesCents: 24, closes: "Closes Feb 14", volume: "$11.2M traded", settles: "Yes if they win the final", listed: false },
+  { id: "m-arsenal", topic: "Sports", question: "Arsenal win EPL 2027", yesCents: 70, closes: "Closes May 23", volume: "$6.8M traded", settles: "Yes if they finish the season in first place", listed: false },
   { id: "m-nfc", topic: "Sports", question: "49ers reach the title game?", yesCents: 38, closes: "Closes Jan 24", volume: "$2.1M traded", settles: "Yes if they win the conference final" },
   { id: "m-rate", topic: "Economy", question: "Rate cut by March?", yesCents: 61, closes: "Closes Mar 18", volume: "$8.4M traded", settles: "Yes if the central bank lowers its rate" },
   { id: "m-btc", topic: "Crypto", question: "BTC above $60,000 by June?", yesCents: 44, closes: "Closes Jun 30", volume: "$5.7M traded", settles: "Yes if it trades above $60,000 on any day" },
   { id: "m-film", topic: "Culture", question: "Animated film wins best picture?", yesCents: 6, closes: "Closes Mar 14", volume: "$640K traded", settles: "Yes if an animated film takes the award" },
 ];
+
+/** What the Predict room lists. */
+export const PREDICTIONS = ALL_PREDICTIONS.filter((m) => m.listed !== false);
+export const predictionById = (id: string) => ALL_PREDICTIONS.find((m) => m.id === id);
+/** Chance for one side, 0 to 100. Also its price in cents. */
+export const sideCents = (m: PredictionMarket, side: "Yes" | "No") => (side === "Yes" ? m.yesCents : 100 - m.yesCents);
 
 // ---------- Follow ----------
 
@@ -221,22 +221,34 @@ export const SITES: Site[] = [
 ];
 
 export type SiteAccess = {
-  siteId: string;
+  id: string;
+  /** Null when a contract nobody has identified holds the permission. */
+  siteId: string | null;
+  /** Shown when there is no site. */
+  spender?: string;
   lastUsed: string;
   access: string;
   /** The site can spend a token without asking again. */
   canSpend?: boolean;
+  /** Ticker it can spend. */
+  token?: string;
+  risky?: boolean;
 };
 
+/** Where every site starts. Changes are kept in the store, so Visit, Activity and Security always agree. */
 export const USED_SITES: Record<UserState, SiteAccess[]> = {
   new: [],
   holder: [
-    { siteId: "pond", lastUsed: "Yesterday", access: "Can see your address" },
-    { siteId: "harbor", lastUsed: "3 weeks ago", access: "Can spend your DAI, no limit", canSpend: true },
+    { id: "a-pond", siteId: "pond", lastUsed: "Yesterday", access: "Can see your address" },
+    { id: "a-harbor", siteId: "harbor", lastUsed: "3 weeks ago", access: "Can spend your DAI, no limit", canSpend: true, token: "DAI" },
   ],
   trader: [
-    { siteId: "harbor", lastUsed: "Today", access: "Can spend up to 500 USDC", canSpend: true },
-    { siteId: "pond", lastUsed: "Yesterday", access: "Can see your address" },
-    { siteId: "easel", lastUsed: "2 months ago", access: "Can see your address" },
+    { id: "a-harbor", siteId: "harbor", lastUsed: "Today", access: "Can spend up to 500 USDC", canSpend: true, token: "USDC" },
+    { id: "a-pond", siteId: "pond", lastUsed: "Yesterday", access: "Can see your address" },
+    { id: "a-easel", siteId: "easel", lastUsed: "2 months ago", access: "Can see your address" },
+    // Old unlimited approval: makes "Revoke risky approvals" the Trader's top suggestion.
+    { id: "a-unknown", siteId: null, spender: "0x4c1d…9e07 (unverified)", lastUsed: "11 months ago", access: "Can spend your USDC, no limit", canSpend: true, token: "USDC", risky: true },
   ],
 };
+
+export const siteById = (id: string | null) => SITES.find((s) => s.id === id);

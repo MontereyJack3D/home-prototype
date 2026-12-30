@@ -26,6 +26,10 @@ export type MarketInfo = {
   stable?: boolean;
   /** Has a perps market, so traders get Long and Short. */
   perps?: boolean;
+  /** Follows something outside crypto. */
+  rwa?: { what: string; follows: string; notFor: string; hours: string };
+  /** Not on a verified list. Only shows after a search or an import. */
+  unlisted?: boolean;
 };
 
 const c = (h: number, d: number, w: number, m: number, y: number): Record<Range, number> => ({
@@ -230,7 +234,100 @@ export const MARKET: MarketInfo[] = [
   },
 ];
 
-export const marketBySymbol = (symbol: string) => MARKET.find((m) => m.symbol === symbol);
+/** Real-world assets. Same shape as a token, so they share the token page, Buy, Swap and Send. */
+export const RWA_MARKET: MarketInfo[] = [
+  {
+    symbol: "rwa-gold",
+    ticker: "GLD",
+    name: "Gold",
+    priceUsd: 3987.2,
+    changePct: c(0.05, 0.42, 1.3, 3.8, 48.2),
+    marketCapUsd: 1_900_000_000,
+    volume24hUsd: 64_000_000,
+    supply: 476_000,
+    athUsd: 4356.3,
+    about: "Each token stands for one troy ounce of gold held in a vault by the company that issues it.",
+    networks: ["Network A"],
+    rwa: {
+      what: "1 token = 1 troy ounce",
+      follows: "The price of one troy ounce of gold",
+      notFor: "People in countries where the issuer isn't allowed to sell it. You may be asked to confirm where you live.",
+      hours: "Trades all day. The gold price it follows pauses on weekends.",
+    },
+  },
+  {
+    symbol: "rwa-tbill",
+    ticker: "TB",
+    name: "US Treasury bills",
+    priceUsd: 107.64,
+    changePct: c(0, 0.01, 0.08, 0.34, 4.1),
+    marketCapUsd: 720_000_000,
+    volume24hUsd: 18_000_000,
+    supply: 6_690_000,
+    athUsd: 107.64,
+    about: "Tracks a fund of short-term US government debt. The price rises slowly as interest builds up.",
+    networks: ["Network A"],
+    rwa: {
+      what: "Short-term government debt",
+      follows: "A fund of US government debt that is repaid within months",
+      notFor: "People in the United States, and people in countries under sanctions.",
+      hours: "The price updates once each working day.",
+    },
+  },
+  {
+    symbol: "rwa-500",
+    ticker: "500",
+    name: "Large US companies",
+    priceUsd: 684.11,
+    changePct: c(-0.02, -0.36, 0.9, 2.2, 15.4),
+    marketCapUsd: 310_000_000,
+    volume24hUsd: 22_000_000,
+    supply: 453_000,
+    athUsd: 691.2,
+    about: "Follows a list of 500 large US companies. You own a token that tracks the price, not the shares.",
+    networks: ["Network A"],
+    rwa: {
+      what: "Follows 500 companies",
+      follows: "The combined share price of 500 large US companies",
+      notFor: "People in the United States, Canada and the United Kingdom.",
+      hours: "Trades all day. Prices can jump when the stock market opens.",
+    },
+  },
+];
+
+/** A token whose name matches an action. Shows that search puts the action first. */
+export const LOOKALIKE: MarketInfo = {
+  symbol: "send",
+  ticker: "SEND",
+  name: "Send",
+  priceUsd: 0.01,
+  changePct: c(0.1, 0.65, -4.2, -11.8, -62.3),
+  marketCapUsd: 4_100_000,
+  volume24hUsd: 62_000,
+  supply: 410_000_000,
+  athUsd: 0.09,
+  about: "A small token that shares its name with an action. It has nothing to do with sending.",
+  networks: ["Network B"],
+};
+
+/** Only reachable by importing its address. */
+export const UNLISTED: MarketInfo = {
+  symbol: "beans",
+  ticker: "BEANS",
+  name: "Coffee Beans",
+  priceUsd: 0.02,
+  changePct: c(1.2, 8.4, -22.1, -48.0, -91.3),
+  marketCapUsd: 84_000,
+  volume24hUsd: 2_100,
+  supply: 4_200_000,
+  athUsd: 0.31,
+  about: "A small community token. It is not on any verified list, so nobody has checked who made it.",
+  networks: ["Network B"],
+  unlisted: true,
+};
+
+export const ALL_MARKETS: MarketInfo[] = [...MARKET, ...RWA_MARKET, LOOKALIKE, UNLISTED];
+export const marketBySymbol = (symbol: string) => ALL_MARKETS.find((m) => m.symbol === symbol);
 
 /** Tokens offered in the Buy picker, in this order. */
 export const BUYABLE = ["musd", "eth", "btc", "sol", "usdc", "usdt", "dai", "link", "uni", "op", "arb", "pol"];
@@ -252,20 +349,28 @@ export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-5)}`;
 
 // ---------- Buying ----------
 
-/** Price impact plus spread on the best route. Matches onboarding's TRADE_ROUTE_COST. */
+/** What the best route costs, as a share of the amount. */
 export const BUY_ROUTE_COST = 0.003;
+export const BANK_COST = 0.001;
 export const BUY_MIN_USD = 10;
 export const BUY_MAX_USD = 5_000;
 
-export function buyQuote(m: MarketInfo, amountUsd: number) {
-  // Digital dollars are minted 1:1. Everything else goes through a route.
-  const valueUsd = m.symbol === "musd" ? amountUsd : Math.floor(amountUsd * (1 - BUY_ROUTE_COST) * 100) / 100;
-  return { valueUsd, qty: valueUsd / m.priceUsd };
+export function buyQuote(m: MarketInfo, amountUsd: number, method: "apple" | "card" | "bank" = "apple") {
+  // Digital dollars are made 1:1. Everything else goes through a route.
+  const rate = m.symbol === "musd" ? 0 : method === "bank" ? BANK_COST : BUY_ROUTE_COST;
+  const valueUsd = Math.floor(amountUsd * (1 - rate) * 100 + 1e-6) / 100;
+  return { valueUsd, qty: valueUsd / m.priceUsd, feeUsd: Math.round((amountUsd - valueUsd) * 100) / 100 };
 }
 
 export function formatTokenQty(qty: number, m: Pick<MarketInfo, "priceUsd" | "ticker">) {
-  const d = m.priceUsd >= 1000 ? 5 : m.priceUsd >= 10 ? 3 : 2;
-  return `${qty.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })} ${m.ticker}`;
+  return `${formatAmount(qty, m.priceUsd)} ${m.ticker}`;
+}
+
+/** More decimals for pricier tokens. Tiny amounts never read as zero. */
+export function formatAmount(qty: number, priceUsd: number) {
+  let d = priceUsd >= 1000 ? 5 : priceUsd >= 10 ? 3 : 2;
+  while (qty > 0 && d < 8 && qty < 10 ** -d) d++;
+  return qty.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
 // ---------- Chart ----------

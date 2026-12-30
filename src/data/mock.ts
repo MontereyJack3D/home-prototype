@@ -7,7 +7,7 @@
  */
 
 import type { ActionId } from "@/lib/actions";
-import { MARKET } from "@/lib/market";
+import { ALL_MARKETS } from "@/lib/market";
 
 export type UserState = "new" | "holder" | "trader";
 
@@ -21,6 +21,8 @@ export type NetworkHolding = {
   valueUsd: number;
   /** Token amount on this network, as a display string to keep exact decimals. */
   amount: string;
+  /** The same amount as a number. Filled in by the balance service. */
+  qty?: number;
 };
 
 export type Token = {
@@ -34,10 +36,15 @@ export type Token = {
   note?: string;
   /** Sent without being asked for and not on any verified list. Treated as a likely scam. */
   unverified?: boolean;
+  /** The sample data names no network, so it is assumed to be on the token's usual one. */
+  assumedNetwork?: boolean;
+  /** The Money account, shown as a row while a person has only one account. */
+  inMoney?: boolean;
 };
 
 export type Prediction = {
   id: string;
+  marketId: string;
   market: string;
   side: "Yes" | "No";
   /** Market probability for the chosen side, 0 to 100. */
@@ -52,11 +59,15 @@ export type Perp = {
   side: "Long" | "Short";
   leverage: number;
   sizeUsd: number;
+  /** What the person put in. It can all be lost. */
+  marginUsd: number;
   entryPrice: number;
   liqPrice: number;
   pnlUsd: number;
   /** True when price is within 6% of liquidation. */
   nearLiquidation: boolean;
+  stopLoss?: number;
+  takeProfit?: number;
 };
 
 export type PerpsAccount = {
@@ -71,15 +82,8 @@ export type WatchItem = {
   changePct: number;
 };
 
-export type PendingTx = {
-  id: string;
-  label: string;
-  status: "pending" | "confirmed";
-  /** How long until it confirms. Defaults to 10s. */
-  resolveAfterMs?: number;
-  /** Start the countdown only once Home is on screen, so the pill is seen there. */
-  startOnHome?: boolean;
-};
+/** A transaction the account already had in flight when the demo starts. */
+export type SeedPending = { id: string; label: string; tx: TxDetails };
 
 /** What a suggestion card renders. Built by the ranker in lib/suggestions.ts. */
 export type Suggestion = {
@@ -105,7 +109,12 @@ export type ChecklistItem = {
   done: boolean;
 };
 
-export type TxKind = "receive" | "send" | "buy" | "swap" | "bridge" | "predict" | "payout" | "perp" | "deposit";
+export type TxKind =
+  | "receive" | "send" | "buy" | "sell" | "swap" | "bridge" | "predict" | "payout" | "perp" | "deposit"
+  | "stake" | "vote" | "site" | "collect" | "money";
+
+/** One side of a transaction, e.g. "2.5 OP" worth $1.55 on Network B. */
+export type TxSide = { label: string; usd?: number; network?: string };
 
 export type Transaction = {
   id: string;
@@ -117,10 +126,30 @@ export type Transaction = {
   direction: "in" | "out" | "move";
   /** Minutes before the portfolio loaded. History groups by day from this. */
   minsAgo: number;
+  /** Exact time, for anything done in this demo. Wins over minsAgo. */
+  at?: number;
   failed?: boolean;
+  canceled?: boolean;
+  /** Token it is about, so its page can list it. */
+  symbol?: string;
+  gave?: TxSide;
+  got?: TxSide;
+  feeUsd?: number;
+  /** The one-line explanation of what the app did and why. */
+  why?: string;
+  networks?: string[];
+  /** Person or address on the other side. */
+  who?: string;
+  siteId?: string;
+  /** Opens the same thing again with the details filled in. */
+  retry?: string;
+  next?: { label: string; href: string };
 };
 
-export type NoticeKind = "incoming" | "position" | "resolved";
+/** Everything about a transaction except when it happened. */
+export type TxDetails = Omit<Transaction, "id" | "minsAgo" | "at">;
+
+export type NoticeKind = "incoming" | "position" | "resolved" | "copy";
 
 export type Notice = {
   id: string;
@@ -128,14 +157,16 @@ export type Notice = {
   title: string;
   body: string;
   minsAgo: number;
+  at?: number;
   unread: boolean;
-  href?: string;
+  /** Every notice opens the thing it is about. */
+  href: string;
 };
 
 /** Account facts the suggestion rules read that Home does not show directly. */
 export type Signals = {
   recoveryPhraseBackedUp: boolean;
-  /** Token approvals to unverified or flagged contracts. */
+  /** Token approvals to unverified or flagged contracts. Comes from the site list in the store. */
   riskyApprovals: { spender: string; token: string }[];
   /** Transactions the user has made (not received). */
   txCount: number;
@@ -146,8 +177,6 @@ export type Signals = {
   stakesEth: boolean;
   hasCard: boolean;
   postsTrades: boolean;
-  /** Perp position ids with a stop loss set. */
-  stopLossOn: string[];
 };
 
 export const DEFAULT_SIGNALS: Signals = {
@@ -159,7 +188,6 @@ export const DEFAULT_SIGNALS: Signals = {
   stakesEth: false,
   hasCard: false,
   postsTrades: false,
-  stopLossOn: [],
 };
 
 export type MockAccount = {
@@ -180,7 +208,7 @@ export type MockAccount = {
   predictions: Prediction[];
   perps: PerpsAccount | null;
   watchlist: WatchItem[];
-  pendingTx: PendingTx | null;
+  pendingTx: SeedPending | null;
   /** Read by the suggestion rules. Missing fields fall back to DEFAULT_SIGNALS. */
   signals?: Partial<Signals>;
   incident: Incident | null;
@@ -200,7 +228,7 @@ const holder: MockAccount = {
       body: "$1.93 arrived on Network B. It's already counted in your ETH total.",
       minsAgo: 120,
       unread: true,
-      href: "/token/eth",
+      href: "/receipt?id=t-h-1",
     },
     {
       id: "n-h-arsenal",
@@ -209,6 +237,7 @@ const holder: MockAccount = {
       body: "Your Yes position is down $1.20 today.",
       minsAgo: 300,
       unread: true,
+      href: "/market?id=m-arsenal",
     },
     {
       id: "n-h-chiefs",
@@ -217,7 +246,7 @@ const holder: MockAccount = {
       body: "You won $18.40. It was paid to your balance automatically.",
       minsAgo: 3 * 1440 + 200,
       unread: false,
-      href: "/history",
+      href: "/receipt?id=t-h-4",
     },
   ],
   transactions: [
@@ -238,8 +267,8 @@ const holder: MockAccount = {
     tokensUsd: 22.44,
   },
   predictions: [
-    { id: "p-49ers", market: "49ers win 2027 title", side: "Yes", marketPct: 24, valueUsd: 64.0, pnlUsd: 5.1 },
-    { id: "p-arsenal", market: "Arsenal win EPL 2027", side: "Yes", marketPct: 70, valueUsd: 47.5, pnlUsd: -1.2 },
+    { id: "p-49ers", marketId: "m-49ers", market: "49ers win 2027 title", side: "Yes", marketPct: 24, valueUsd: 64.0, pnlUsd: 5.1 },
+    { id: "p-arsenal", marketId: "m-arsenal", market: "Arsenal win EPL 2027", side: "Yes", marketPct: 70, valueUsd: 47.5, pnlUsd: -1.2 },
   ],
   tokens: [
     {
@@ -266,7 +295,24 @@ const holder: MockAccount = {
   ],
   perps: null,
   watchlist: [],
-  pendingTx: { id: "tx-arsenal", label: "Buying Yes · Arsenal", status: "pending" },
+  // Already counted in the position above, so confirming it only adds the entry to Activity.
+  pendingTx: {
+    id: "tx-arsenal",
+    label: "Buying Yes · Arsenal",
+    tx: {
+      kind: "predict",
+      title: "Bought Yes · Arsenal win EPL 2027",
+      detail: "14.29 shares at 70¢",
+      amountUsd: 10,
+      direction: "out",
+      gave: { label: "$10.00 from card", usd: 10 },
+      got: { label: "14.29 Yes shares", usd: 10 },
+      feeUsd: 0,
+      networks: ["Network A"],
+      why: "Your shares pay $1 each if Arsenal win. We covered the network fee.",
+      next: { label: "See the market", href: "/market?id=m-arsenal" },
+    },
+  },
   signals: {
     txCount: 23,
     usualNetworks: ["Network A", "Network B"],
@@ -286,7 +332,7 @@ const trader: MockAccount = {
       body: "ETH is within 6% of your $1,520 liquidation price. Add margin or reduce the position.",
       minsAgo: 5,
       unread: true,
-      href: "/home",
+      href: "/position?id=perp-eth",
     },
     {
       id: "n-t-usdc-in",
@@ -295,7 +341,7 @@ const trader: MockAccount = {
       body: "$62.00 arrived. You don't usually use Network C, so it isn't usable as margin yet.",
       minsAgo: 40,
       unread: true,
-      href: "/token/usdc",
+      href: "/receipt?id=t-t-1",
     },
     {
       id: "n-t-btc",
@@ -304,6 +350,7 @@ const trader: MockAccount = {
       body: "BTC is at $48,237.49, up 1.54% today.",
       minsAgo: 180,
       unread: true,
+      href: "/position?id=perp-btc",
     },
     {
       id: "n-t-lakers",
@@ -312,7 +359,7 @@ const trader: MockAccount = {
       body: "You won $54.00. It was paid to your balance automatically.",
       minsAgo: 2 * 1440 + 60,
       unread: true,
-      href: "/history",
+      href: "/receipt?id=t-t-5",
     },
     {
       id: "n-t-eth-in",
@@ -321,7 +368,7 @@ const trader: MockAccount = {
       body: "$287.67 arrived on Network A.",
       minsAgo: 2 * 1440 + 500,
       unread: true,
-      href: "/token/eth",
+      href: "/receipt?id=t-t-6",
     },
     {
       id: "n-t-sol",
@@ -330,6 +377,7 @@ const trader: MockAccount = {
       body: "Your take profit closed it at $61.90. You made $31.20.",
       minsAgo: 5 * 1440 + 100,
       unread: false,
+      href: "/receipt?id=t-t-9",
     },
   ],
   transactions: [
@@ -361,6 +409,8 @@ const trader: MockAccount = {
         side: "Long",
         leverage: 5,
         sizeUsd: 2500,
+        marginUsd: 500,
+        stopLoss: 44500,
         entryPrice: 46900,
         liqPrice: 38200,
         pnlUsd: 72.1,
@@ -372,6 +422,7 @@ const trader: MockAccount = {
         side: "Short",
         leverage: 10,
         sizeUsd: 1000,
+        marginUsd: 100,
         entryPrice: 1392,
         liqPrice: 1520,
         pnlUsd: -31.6,
@@ -380,7 +431,7 @@ const trader: MockAccount = {
     ],
   },
   predictions: [
-    { id: "p-49ers-t", market: "49ers win 2027 title", side: "Yes", marketPct: 24, valueUsd: 300.0, pnlUsd: 47.9 },
+    { id: "p-49ers-t", marketId: "m-49ers", market: "49ers win 2027 title", side: "Yes", marketPct: 24, valueUsd: 300.0, pnlUsd: 47.9 },
   ],
   tokens: [
     {
@@ -407,10 +458,7 @@ const trader: MockAccount = {
   pendingTx: null,
   signals: {
     txCount: 412,
-    // Old unlimited approval: makes "Revoke risky approvals" the Trader's top suggestion.
-    riskyApprovals: [{ spender: "0x4c1d…9e07 (unverified)", token: "USDC" }],
     usualNetworks: ["Network A", "Network B"],
-    stopLossOn: ["perp-btc"],
   },
   incident: {
     id: "inc-perps-deposits",
@@ -448,7 +496,32 @@ export const MOCK: Record<UserState, MockAccount> = {
   trader,
 };
 
-/** Every token symbol that has a /token/[symbol] page: anything held in any state, plus everything with market data. */
-export const ALL_TOKEN_SYMBOLS = Array.from(
-  new Set([...Object.values(MOCK).flatMap((a) => a.tokens.map((t) => t.symbol)), ...MARKET.map((m) => m.symbol)]),
-);
+
+// ---------- Receipts for the sample transactions ----------
+
+/** The parts of a receipt the list does not show. Kept apart so the data above stays easy to read. */
+const DETAILS: Record<string, Partial<TxDetails>> = {
+  "t-h-1": { symbol: "eth", got: { label: "0.00134 ETH", usd: 1.93, network: "Network B" }, who: "0x91b2…40ce", networks: ["Network B"], feeUsd: 0, why: "The sender paid the fee. It's part of your ETH total, whichever network it is on." },
+  "t-h-2": { gave: { label: "$58.90 from card", usd: 58.9 }, got: { label: "245 Yes shares", usd: 58.9 }, networks: ["Network A"], feeUsd: 0, why: "Each share pays $1 if the 49ers win. You can sell before then.", next: { label: "See the market", href: "/market?id=m-49ers" } },
+  "t-h-3": { symbol: "dai", gave: { label: "1.28 USDC", usd: 1.28, network: "Network A" }, got: { label: "1.27 DAI", usd: 1.27, network: "Network A" }, networks: ["Network A"], feeUsd: 0.01, why: "Both were on Network A, so nothing had to move between networks." },
+  "t-h-4": { got: { label: "18.40 USDC", usd: 18.4, network: "Network A" }, networks: ["Network A"], feeUsd: 0, why: "Winnings are paid out automatically. There was nothing to claim.", next: { label: "Find another market", href: "/explore?room=predict" } },
+  "t-h-5": { symbol: "eth", gave: { label: "$5.02 with Apple Pay", usd: 5.02 }, got: { label: "0.00348 ETH", usd: 5, network: "Network A" }, networks: ["Network A"], feeUsd: 0.02, why: "The payment partner's fee was included in what you paid." },
+  "t-h-6": { symbol: "eth", gave: { label: "0.00139 ETH", usd: 2, network: "Network A" }, got: { label: "0.00131 ETH", usd: 1.88, network: "Network B" }, networks: ["Network A", "Network B"], feeUsd: 0.12, why: "Same token, different network. Fees on Network B are lower." },
+  "t-h-7": { gave: { label: "10.00 USDC", usd: 10, network: "Network A" }, networks: ["Network A"], feeUsd: 0, why: "The price moved more than your limit while it was running, so the network stopped it. Nothing left your wallet.", retry: "/swap?from=usdc&to=eth&amount=10" },
+  "t-h-8": { symbol: "usdc", gave: { label: "20.00 USDC", usd: 20, network: "Network A" }, who: "0x8f3c…a21c", networks: ["Network A"], feeUsd: 0.05, why: "They received all 20.00 USDC. The fee came from your ETH.", next: { label: "Send again", href: "/send?to=0x8f3c9b1e4d2a7c6f0e5b3a9d8c7e6f5a4b3ca21c" } },
+  "t-h-9": { symbol: "usdc", got: { label: "150.00 USDC", usd: 150, network: "Network A" }, who: "An exchange", networks: ["Network A"], feeUsd: 0, why: "The exchange paid the fee." },
+  "t-t-1": { symbol: "usdc", got: { label: "62.00 USDC", usd: 62, network: "Network C" }, who: "0x5e77…b3f0", networks: ["Network C"], feeUsd: 0, why: "It arrived on a network you rarely use. You can still spend it, and the app moves it when needed.", next: { label: "Move it to Network A", href: "/swap?from=usdc&to=usdc&fromNetwork=Network+C&toNetwork=Network+A" } },
+  "t-t-2": { gave: { label: "$100.00 margin", usd: 100 }, got: { label: "$1,000 ETH short at 10x", usd: 1000 }, networks: ["Network A"], feeUsd: 0.5, why: "The margin came from your perps account.", next: { label: "Manage position", href: "/position?id=perp-eth" } },
+  "t-t-3": { gave: { label: "$500.00 margin", usd: 500 }, got: { label: "$2,500 BTC long at 5x", usd: 2500 }, networks: ["Network A"], feeUsd: 1.25, why: "The margin came from your perps account.", next: { label: "Manage position", href: "/position?id=perp-btc" } },
+  "t-t-4": { gave: { label: "252.10 USDC", usd: 252.1, network: "Network A" }, got: { label: "1,050 Yes shares", usd: 252.1 }, networks: ["Network A"], feeUsd: 0.05, why: "Each share pays $1 if the 49ers win. You can sell before then.", next: { label: "See the market", href: "/market?id=m-49ers" } },
+  "t-t-5": { got: { label: "54.00 USDC", usd: 54, network: "Network A" }, networks: ["Network A"], feeUsd: 0, why: "Winnings are paid out automatically. There was nothing to claim.", next: { label: "Find another market", href: "/explore?room=predict" } },
+  "t-t-6": { symbol: "eth", got: { label: "0.2 ETH", usd: 287.67, network: "Network A" }, who: "0x2ab9…71d4", networks: ["Network A"], feeUsd: 0, why: "The sender paid the fee." },
+  "t-t-7": { symbol: "sol", gave: { label: "84.55 USDC", usd: 84.55, network: "Network A" }, got: { label: "1.398 SOL", usd: 84.3, network: "Network S" }, networks: ["Network A", "Network S"], feeUsd: 0.25, why: "SOL lives on its own network, so the app moved it there in the same step." },
+  "t-t-8": { symbol: "usdc", gave: { label: "150.12 USDC", usd: 150.12, network: "Network A" }, got: { label: "150.00 USDC", usd: 150, network: "Network B" }, networks: ["Network A", "Network B"], feeUsd: 0.12, why: "Same token, different network. Fees on Network B are lower." },
+  "t-t-9": { got: { label: "$231.20 to your perps account", usd: 231.2 }, networks: ["Network A"], feeUsd: 0.6, why: "Your take profit price was reached, so it closed by itself.", next: { label: "Look at SOL", href: "/token/sol" } },
+  "t-t-10": { symbol: "usdc", gave: { label: "3,000.00 USDC", usd: 3000, network: "Network A" }, got: { label: "$3,000.00 in your perps account", usd: 3000 }, networks: ["Network A"], feeUsd: 0.05, why: "It still counts in your balance. It is set aside so you can open positions." },
+};
+for (const a of [holder, trader]) a.transactions = a.transactions.map((t) => ({ ...t, ...DETAILS[t.id] }));
+
+/** Every token symbol that has a /token/[symbol] page. */
+export const ALL_TOKEN_SYMBOLS = ALL_MARKETS.map((m) => m.symbol);

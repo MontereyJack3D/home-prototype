@@ -2,19 +2,23 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Portfolio } from "@/lib/balanceService";
+import { useSpendable, type Portfolio } from "@/lib/balanceService";
+import { predictionDraft } from "@/lib/firstMove";
+import { planPay } from "@/lib/pay";
+import { MainButton, ReviewDetails, secondaryCls, useConfirm } from "@/components/flow/kit";
+import { PayWith } from "@/components/flow/PayWith";
 import { formatUsd } from "@/lib/format";
 import { HIDDEN } from "@/components/BalanceBlock";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ChevronRightIcon } from "@/components/icons";
-import { PREDICTIONS, TOPICS, type PredictionMarket, type Topic } from "@/data/explore";
+import { PREDICTIONS, sideCents as cents, TOPICS, type PredictionMarket, type Topic } from "@/data/explore";
 import { useAppStore } from "@/lib/store";
-import { Amounts, card, Chips, primaryBtn } from "./parts";
+import { Amounts, card, Chips } from "./parts";
 
 type Ticket = { market: PredictionMarket; side: "Yes" | "No" };
 
 /** Real-world questions. Prices are chances, so 38 cents means a 38% chance. */
-export function PredictRoom({ data, openId, onDone }: { data: Portfolio; openId: string | null; onDone: (msg: string) => void }) {
+export function PredictRoom({ data, openId }: { data: Portfolio; openId: string | null }) {
   const [topic, setTopic] = useState<"All" | Topic>("All");
   const first = PREDICTIONS.find((m) => m.id === openId);
   const [ticket, setTicket] = useState<Ticket | null>(first ? { market: first, side: "Yes" } : null);
@@ -64,44 +68,67 @@ export function PredictRoom({ data, openId, onDone }: { data: Portfolio; openId:
           </li>
         ))}
       </ul>
-      <TicketSheet key={ticket ? `${ticket.market.id}-${ticket.side}` : "none"} ticket={ticket} onClose={() => setTicket(null)} onDone={onDone} />
+      <TicketSheet key={ticket ? `${ticket.market.id}-${ticket.side}` : "none"} ticket={ticket} onClose={() => setTicket(null)} />
     </div>
   );
 }
 
-const cents = (m: PredictionMarket, side: "Yes" | "No") => (side === "Yes" ? m.yesCents : 100 - m.yesCents);
-
-function TicketSheet({ ticket, onClose, onDone }: { ticket: Ticket | null; onClose: () => void; onDone: (msg: string) => void }) {
+/** Choose an amount, then review. Also opened from a market page. */
+export function TicketSheet({ ticket, onClose }: { ticket: Ticket | null; onClose: () => void }) {
   const [amount, setAmount] = useState(10);
-  const start = useAppStore((s) => s.startPendingTx);
-  const offline = useAppStore((s) => s.condition === "offline");
-  if (!ticket) return null;
+  const [reviewing, setReviewing] = useState(false);
+  const [payId, setPayId] = useState<string | null>(null);
+  const [feeId, setFeeId] = useState<string | null>(null);
+  const spend = useSpendable();
+  const confirm = useConfirm();
+  if (!ticket || !spend) return null;
   const { market, side } = ticket;
   const wins = Math.floor((amount / (cents(market, side) / 100)) * 100) / 100;
+  const pay = planPay(spend.tokens, amount, payId, "Network A", feeId);
   return (
     <BottomSheet open onClose={onClose} title={`${side}: ${market.question}`} inPhoneFrame>
-      <div className="space-y-4">
-        <Amounts values={[5, 10, 25]} value={amount} onChange={setAmount} />
-        <dl aria-live="polite" className="divide-y divide-border rounded-card border border-border bg-raised px-4 text-sm">
-          <Row k={`If it's ${side}`} v={`You get ${formatUsd(wins)}`} good />
-          <Row k="If it isn't" v={`You lose ${formatUsd(amount)}`} />
-          <Row k="Decided by" v={market.settles} />
-          <Row k="Before then" v="You can sell at the going price" />
-        </dl>
-        <button
-          type="button"
-          disabled={offline}
-          className={primaryBtn}
-          onClick={() => {
-            start(`Buying ${side} · ${market.question}`, 6000);
-            onClose();
-            onDone("On its way. You can follow it on Home and in Activity.");
-          }}
-        >
-          {offline ? "You're offline" : <>Buy {side} for ${amount}</>}
-        </button>
-        <p className="text-center text-xs text-muted">Sample prices, before fees. Nothing real is bought.</p>
-      </div>
+      {reviewing ? (
+        <div className="space-y-4">
+          <ReviewDetails
+            leavesLabel="You pay"
+            leaves={{ value: pay.leaves, note: `Worth ${formatUsd(amount)}` }}
+            arrivesLabel="You get"
+            arrives={{ value: `${(amount / (cents(market, side) / 100)).toFixed(2)} ${side} shares`, note: `At ${cents(market, side)}¢ each. Each pays $1 if it's ${side}.` }}
+            feeUsd={pay.feeUsd}
+            fee={pay.fee}
+            onFee={(symbol) => setFeeId(symbol)}
+            takes="A few seconds"
+            risks={[`If you're wrong, you lose all ${formatUsd(amount)}.`, "You can sell early, but the price may be lower than what you paid."]}
+          />
+          <MainButton
+            networks={pay.networks}
+            onClick={() => {
+              onClose();
+              confirm(predictionDraft(market.id, side, amount, pay));
+            }}
+          >
+            Buy {side} for ${amount}
+          </MainButton>
+          <button type="button" onClick={() => setReviewing(false)} className={secondaryCls}>
+            Change something
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <Amounts values={[5, 10, 25]} value={amount} onChange={setAmount} />
+          <dl aria-live="polite" className="divide-y divide-border rounded-card border border-border bg-raised px-4 text-sm">
+            <Row k={`If it's ${side}`} v={`You get ${formatUsd(wins)}`} good />
+            <Row k="If it isn't" v={`You lose ${formatUsd(amount)}`} />
+            <Row k="Decided by" v={market.settles} />
+            <Row k="Before then" v="You can sell at the going price" />
+          </dl>
+          <PayWith plan={pay} onChange={setPayId} />
+          <MainButton networks={pay.networks} onClick={() => setReviewing(true)}>
+            Review {side} for ${amount}
+          </MainButton>
+          <p className="text-center text-xs text-muted">Sample prices, before fees. Nothing real is bought.</p>
+        </div>
+      )}
     </BottomSheet>
   );
 }

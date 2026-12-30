@@ -30,3 +30,9 @@ export function formatPrice(n: number) {
     maximumFractionDigits: 2,
   }).format(n);
 }
+
+/** "$50" for whole dollars, "$12.50" otherwise. */
+export const shortUsd = (n: number) => usd.format(n).replace(/\.00$/, "");
+
+/** Small fees read better in cents: "1¢", "12¢", "$1.05". */
+export const smallUsd = (n: number) => (n > 0 && n < 1 ? `${Math.max(1, Math.round(n * 100))}¢` : usd.format(n));

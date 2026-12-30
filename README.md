@@ -54,7 +54,8 @@ npm run lint
 | `/onboarding/save` | First-run flow: save |
 | `/onboarding/trade` | First-run flow: trade |
 | `/onboarding/predict` | First-run flow: predict |
-| `/history` | Transaction history |
+| `/receipt?id=` | One transaction. While it is in flight: speed up or cancel. Once done: the receipt |
+| `/history` | Every transaction, by day. Each row opens its receipt |
 | `/components` | Review page: every component in every state (full width, no phone frame) |
 
 ## Where things live
@@ -64,10 +65,14 @@ npm run lint
 - `src/app/(phone)/`: every prototype screen. Its layout adds the phone frame and demo controls. `/components` sits outside it so the review page uses the full window.
 - `src/components/`: reusable components, one per file: `Header`, `BalanceBlock`, `SystemBanner`, `PendingPill`, `ShortcutRow`, `SectionHeader`, `PositionCard`, `TokenRow`, `SuggestionCard`, `BottomNav`, `BottomSheet`. They take props and hold no app state, so the review page can show any state.
 - `src/components/icons.tsx`: inline stroke SVG icons on a 24px grid. No emoji or icon fonts.
-- `src/lib/store.ts`: Zustand store with `userState`, `privacyMode`, `pinnedShortcuts`, `dismissedSuggestions`, `pendingTx` (plus `showBefore` for the demo toggle).
+- `src/lib/store.ts`: Zustand store. `personas` holds everything each demo user has done (ledger, pending, sites, contacts and so on), so New, Holder and Trader never mix. Saved across reloads; Reset in Demo controls clears it.
+- `src/lib/ledger.ts`: the ledger. A confirmed transaction is a list of small effects (token amounts by network, predictions, perps, Money). Nothing else moves a balance.
+- `src/components/shell/PendingTxDriver.tsx`: runs everything in flight and writes it to the ledger when it confirms.
+- `src/lib/fees.ts`, `src/lib/networks.ts`, `src/lib/pay.ts`: what each network charges, which token pays, and the one-line explanation.
+- `src/components/flow/kit.tsx`: shared parts for every spending flow (choose, review, pending, receipt).
 - `src/lib/actions.ts`: the single action list used by both the + menu and the shortcut row, with per-state default shortcuts.
 - `src/data/mock.ts`: typed mock data for New, Holder and Trader.
-- `src/lib/balanceService.ts`: fake balance service. Every screen reads money from `usePortfolio()`, which derives totals from line items and simulates a 600ms load (skeletons show meanwhile, never $0).
+- `src/lib/balanceService.ts`: fake balance service. Applies the ledger on top of the sample data. Every screen reads balances from `usePortfolio()`; spending flows read `useSpendable()`, which also takes off what is in flight. It simulates a 600ms load (skeletons show meanwhile, never $0).
 - `src/components/explore/`: one file per Explore room, plus search. `src/data/explore.ts` holds its sample traders, sites and markets, all made up.
 - `src/lib/condition.ts`, `src/components/ConditionNotice.tsx`: failure states and their wording, shared by Home and Explore.
 - `src/lib/format.ts`: number formatting.

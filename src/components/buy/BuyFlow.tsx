@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePortfolio } from "@/lib/balanceService";
 import { useAppStore } from "@/lib/store";
-import { formatUsd, pnlColor } from "@/lib/format";
-import { MUSD_BASE_APY, PAY_METHODS, type PayMethod } from "@/lib/firstMove";
+import { formatUsd, pnlColor, shortUsd } from "@/lib/format";
+import { buyDraft, MUSD_BASE_APY, PAY_METHODS, type PayMethod } from "@/lib/firstMove";
 import {
   BUY_MAX_USD,
   BUY_MIN_USD,
@@ -17,12 +17,12 @@ import {
   type MarketInfo,
 } from "@/lib/market";
 import { BottomSheet } from "@/components/BottomSheet";
+import { ConditionBanner } from "@/components/ConditionNotice";
+import { FlowPage, Fresh, MainButton, ReviewDetails, useConfirm, type Problem } from "@/components/flow/kit";
+import { scrollPhoneToTop } from "@/components/onboarding/parts";
 import { TokenAvatar } from "@/components/TokenRow";
 import { BackHeader } from "@/components/ui/BackHeader";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, SearchIcon } from "@/components/icons";
-
-/** Pending pill for a buy by a funded user resolves after this long. */
-const BUY_RESOLVES_AFTER_MS = 6_000;
 
 /**
  * Buy, from any entry point. With ?token= it opens straight on the amount for
@@ -32,7 +32,8 @@ const BUY_RESOLVES_AFTER_MS = 6_000;
 export function BuyFlow() {
   const symbol = useSearchParams().get("token");
   const market = symbol ? marketBySymbol(symbol) : undefined;
-  return market ? <BuyAmount key={market.symbol} m={market} /> : <TokenPicker />;
+  const start = useSearchParams().get("amount") ?? "50";
+  return <Fresh>{market ? <BuyAmount key={market.symbol} m={market} start={start} /> : <TokenPicker />}</Fresh>;
 }
 
 // ---------- Pick a token ----------
@@ -123,50 +124,70 @@ const ARRIVES: Record<PayMethod, string> = {
   bank: "In 1 to 3 days",
 };
 
-function BuyAmount({ m }: { m: MarketInfo }) {
-  const router = useRouter();
-  const userState = useAppStore((s) => s.userState);
-  const firstMove = useAppStore((s) => s.firstMove);
-  const completeOnboarding = useAppStore((s) => s.completeOnboarding);
-  const startPendingTx = useAppStore((s) => s.startPendingTx);
+function BuyAmount({ m, start }: { m: MarketInfo; start: string }) {
+  const confirmTx = useConfirm();
   const recordUse = useAppStore((s) => s.recordUse);
+  const [reviewing, setReviewing] = useState(false);
 
-  const [raw, setRaw] = useState("50");
+  const [raw, setRaw] = useState(start);
   const [method, setMethod] = useState<PayMethod>("apple");
   const [network, setNetwork] = useState(m.networks[0]);
   const [picking, setPicking] = useState(false);
-  const [touched, setTouched] = useState(false);
 
   const amount = parseFloat(raw) || 0;
-  const q = buyQuote(m, amount);
-  const error =
+  const q = buyQuote(m, amount, method);
+  const problem: Problem | null =
     amount < BUY_MIN_USD
-      ? `The least you can buy is ${formatUsd(BUY_MIN_USD)}.`
+      ? { text: `The least you can buy is ${formatUsd(BUY_MIN_USD)}.`, fix: { label: `Make it ${shortUsd(BUY_MIN_USD)}`, run: () => setRaw(String(BUY_MIN_USD)) } }
       : amount > BUY_MAX_USD
-        ? `The most you can buy at once is ${formatUsd(BUY_MAX_USD)}.`
+        ? { text: `The most you can buy at once is ${formatUsd(BUY_MAX_USD)}.`, fix: { label: `Make it ${shortUsd(BUY_MAX_USD)}`, run: () => setRaw(String(BUY_MAX_USD)) } }
         : null;
   const pm = PAY_METHODS.find((p) => p.id === method)!;
-  const label = formatUsd(amount).replace(".00", "");
+  const label = shortUsd(amount);
+  const money = m.symbol === "musd";
 
   const confirm = () => {
-    setTouched(true);
-    if (error) return;
     recordUse("buy");
-    if (userState === "new" && !firstMove) {
-      // A New wallet's first purchase is its first move: Home switches to the holdings view.
-      if (m.symbol === "musd") completeOnboarding({ kind: "save", amountUsd: amount, method, apyPct: MUSD_BASE_APY, at: Date.now() });
-      else completeOnboarding({ kind: "buy", amountUsd: amount, symbol: m.symbol, method, network, at: Date.now() });
-    } else {
-      startPendingTx(`Buying ${label} of ${m.ticker}`, BUY_RESOLVES_AFTER_MS);
-    }
-    router.push("/home");
+    confirmTx(buyDraft(m, amount, method, network));
   };
+
+  if (reviewing)
+    return (
+      <FlowPage
+        title="Review"
+        subtitle={`Buy ${m.ticker}`}
+        onBack={() => setReviewing(false)}
+        footer={
+          <MainButton onClick={confirm} networks={[network]}>
+            Buy {label} of {m.ticker}
+          </MainButton>
+        }
+      >
+        <ConditionBanner />
+        <ReviewDetails
+          leavesLabel="You pay"
+          leaves={{ value: formatUsd(amount), note: `With ${pm.label}` }}
+          arrives={{ value: formatTokenQty(q.qty, m), note: money ? "Goes to your Money account, where it earns." : `Worth about ${formatUsd(q.valueUsd)}, on ${network}.` }}
+          feeUsd={q.feeUsd}
+          feeNote={q.feeUsd > 0 ? "Already taken off what you get. The network fee is included." : "Digital dollars are made one for one."}
+          takes={ARRIVES[method].replace("In a", "A").replace("In 1", "1")}
+          risks={
+            money
+              ? ["mUSD aims to stay worth $1, but it could fall below.", "It is not a bank account and is not insured.", "The rate it earns can change."]
+              : m.stable
+                ? [`${m.ticker} aims to stay worth $1, but it could fall below.`]
+                : ["The price can move before it completes, so you may get slightly less.", `${m.ticker} can lose value after you buy it.`]
+          }
+        />
+      </FlowPage>
+    );
 
   return (
     <div className="flex min-h-full flex-col">
       <BackHeader title={`Buy ${m.ticker}`} subtitle={`on ${network}`} center />
 
       <main className="flex flex-1 flex-col gap-6 px-4 pb-6">
+        <ConditionBanner />
         <div className="flex flex-col items-center pt-4">
           <label htmlFor="buy-amount" className="sr-only">
             Amount in dollars
@@ -181,15 +202,15 @@ function BuyAmount({ m }: { m: MarketInfo }) {
               autoComplete="off"
               value={raw}
               onChange={(e) => setRaw(e.target.value.replace(/[^0-9.]/g, "").slice(0, 7))}
-              aria-invalid={touched && !!error}
+              aria-invalid={!!problem}
               aria-describedby="buy-amount-help"
               placeholder="0"
               style={{ width: `${Math.max(1, raw.length) * 0.62}em` }}
               className="bg-transparent text-left text-fg placeholder:text-muted focus:outline-none"
             />
           </div>
-          <p id="buy-amount-help" className={`mt-2 text-sm ${touched && error ? "text-loss" : "text-muted"}`}>
-            {touched && error ? error : `You get about ${formatTokenQty(q.qty, m)}`}
+          <p id="buy-amount-help" className="mt-2 text-sm text-muted">
+            You get about {formatTokenQty(q.qty, m)}
           </p>
           <div className="mt-4 flex gap-2">
             {QUICK.map((v) => (
@@ -223,7 +244,7 @@ function BuyAmount({ m }: { m: MarketInfo }) {
           <ChevronDownIcon size={16} className="text-muted" />
         </button>
 
-        {m.networks.length > 1 && (
+        {m.networks.length > 1 && !money && (
           <fieldset>
             <legend className="text-sm font-medium text-secondary">Arrives on</legend>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -250,9 +271,9 @@ function BuyAmount({ m }: { m: MarketInfo }) {
           <div className="py-3">
             <div className="flex justify-between gap-4">
               <dt className="text-muted">Fee</dt>
-              <dd className="font-medium">Shown before you pay</dd>
+              <dd className="font-medium">{q.feeUsd > 0 ? formatUsd(q.feeUsd) : "No fee"}</dd>
             </div>
-            <p className="mt-1 text-xs text-muted">Set by the payment partner. Bank is usually the cheapest.</p>
+            <p className="mt-1 text-xs text-muted">{money ? "Digital dollars are made one for one." : "Set by the payment partner. Bank is usually the cheapest."}</p>
           </div>
           <div className="flex justify-between gap-4 py-3">
             <dt className="text-muted">You get about</dt>
@@ -261,7 +282,7 @@ function BuyAmount({ m }: { m: MarketInfo }) {
           <div className="flex justify-between gap-4 py-3">
             <dt className="text-muted">Arrives</dt>
             <dd className="text-right font-medium">
-              {ARRIVES[method]} on {network}
+              {ARRIVES[method]} {money ? "in Money" : `on ${network}`}
             </dd>
           </div>
         </dl>
@@ -274,13 +295,9 @@ function BuyAmount({ m }: { m: MarketInfo }) {
       </main>
 
       <div className="sticky bottom-0 z-10 border-t border-border bg-bg px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)]">
-        <button
-          type="button"
-          onClick={confirm}
-          className="min-h-[48px] w-full rounded-pill bg-accent font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {amount > 0 ? `Buy ${label} of ${m.ticker}` : `Buy ${m.ticker}`}
-        </button>
+        <MainButton onClick={() => { setReviewing(true); scrollPhoneToTop(); }} networks={[network]} problem={problem}>
+          Review
+        </MainButton>
       </div>
 
       <BottomSheet open={picking} onClose={() => setPicking(false)} title="Pay with" inPhoneFrame>
@@ -305,7 +322,7 @@ function BuyAmount({ m }: { m: MarketInfo }) {
                     <span className="block text-sm text-muted">{p.hint}</span>
                   </span>
                   <span className="text-right text-sm">
-                    <span className="block font-medium">{formatTokenQty(q.qty, m)}</span>
+                    <span className="block font-medium">{formatTokenQty(buyQuote(m, amount, p.id).qty, m)}</span>
                     <span className="block text-muted">{ARRIVES[p.id].toLowerCase().replace("in ", "")}</span>
                   </span>
                   <span className="flex w-5 justify-center text-accent">{on && <CheckIcon size={18} strokeWidth={2.25} />}</span>
@@ -314,7 +331,7 @@ function BuyAmount({ m }: { m: MarketInfo }) {
             );
           })}
         </ul>
-        <p className="pb-2 text-sm text-muted">The fee for each method is shown before you pay.</p>
+        <p className="pb-2 text-sm text-muted">The amount already has each method&apos;s fee taken off.</p>
       </BottomSheet>
     </div>
   );

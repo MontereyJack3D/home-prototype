@@ -6,8 +6,9 @@ import { CheckIcon } from "@/components/icons";
 import { PendingPill } from "@/components/PendingPill";
 import { PositionCard } from "@/components/PositionCard";
 import { TokenRow } from "@/components/TokenRow";
-import { deriveFirstMove } from "@/lib/balanceService";
-import { pendingLabel, type FirstMove } from "@/lib/firstMove";
+import { derivePortfolio } from "@/lib/balanceService";
+import type { TxDraft } from "@/lib/ledger";
+import { useAppStore } from "@/lib/store";
 import { formatUsd } from "@/lib/format";
 
 // ---------- Choice group ----------
@@ -150,8 +151,12 @@ export function PrimaryButton({ children, onClick }: { children: ReactNode; onCl
 // ---------- Done ----------
 
 /** End of every path: a preview of exactly what Home will show, built from the same balance service. */
-export function WhatHomeShows({ move }: { move: FirstMove }) {
-  const p = deriveFirstMove(move);
+export function WhatHomeShows({ draft, id }: { draft: TxDraft; id: string }) {
+  const userState = useAppStore((s) => s.userState);
+  const persona = useAppStore((s) => s.personas[s.userState]);
+  const waiting = persona.pending.some((x) => x.id === id && x.status === "pending");
+  // The same account with this change already applied.
+  const p = derivePortfolio(userState, waiting ? { ...persona, ledger: [{ id, accountId: persona.accountId, at: 0, effects: draft.effects, tx: draft.tx }, ...persona.ledger] } : persona);
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
@@ -173,7 +178,7 @@ export function WhatHomeShows({ move }: { move: FirstMove }) {
             <p className="text-xs text-muted">Balance</p>
             <p className="font-display text-3xl font-semibold">{formatUsd(p.totals.totalUsd)}</p>
           </div>
-          <PendingPill label={pendingLabel(move)} />
+          <PendingPill label={draft.label} href={`/receipt?id=${id}`} status={waiting ? "pending" : "confirmed"} />
           {p.predictions.map((pr) => (
             <PositionCard key={pr.id} variant="prediction" position={pr} />
           ))}
@@ -184,10 +189,12 @@ export function WhatHomeShows({ move }: { move: FirstMove }) {
               ))}
             </div>
           )}
-          <p className="flex items-center gap-2 text-sm text-secondary">
-            <CheckIcon size={16} strokeWidth={2.25} className="text-gain" />
-            Setup checklist: 3 of 3 done
-          </p>
+          {userState === "new" && (
+            <p className="flex items-center gap-2 text-sm text-secondary">
+              <CheckIcon size={16} strokeWidth={2.25} className="text-gain" />
+              Setup checklist: 3 of 3 done
+            </p>
+          )}
           <p className="text-xs text-muted">
             Home switches to your holdings view: your 4 shortcuts up top, everything else one tap away.
           </p>

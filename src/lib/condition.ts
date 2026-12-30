@@ -41,3 +41,10 @@ export const CONDITION_COPY: Partial<Record<Condition, { message: string; age: s
     retry: true,
   },
 };
+
+/** Why something that spends can't run right now, or null when it can. */
+export function blockedReason(condition: Condition, networks: string[] = []): string | null {
+  if (condition === "offline") return "You're offline. Connect to continue";
+  if (condition === "network" && networks.includes(DOWN_NETWORK)) return `${DOWN_NETWORK} isn't responding`;
+  return null;
+}

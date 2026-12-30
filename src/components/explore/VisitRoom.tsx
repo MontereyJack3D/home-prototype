@@ -1,19 +1,20 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { UserState } from "@/data/mock";
+import { usePersona } from "@/lib/store";
+import { useRemoveAccess } from "@/lib/sites";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, GlobeIcon } from "@/components/icons";
-import { JOBS, SITES, USED_SITES, type Job, type Site } from "@/data/explore";
+import { JOBS, SITES, type Job, type Site } from "@/data/explore";
 import { card, Chips, primaryBtn } from "./parts";
 
 /** The browser, labeled as one, plus the sites this person has used and what each can still do. */
-export function VisitRoom({ userState, startJob, onDone }: { userState: UserState; startJob: Job | null; onDone: (msg: string) => void }) {
+export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: (msg: string) => void }) {
   const [address, setAddress] = useState("");
   const [job, setJob] = useState<Job | "all">(startJob ?? "all");
-  const [removed, setRemoved] = useState<string[]>([]);
+  const removeAccess = useRemoveAccess();
   const [opening, setOpening] = useState<Site | { unknown: string } | null>(null);
-  const used = USED_SITES[userState].filter((u) => !removed.includes(u.siteId));
+  const used = usePersona((p) => p.sites).filter((u) => u.siteId);
   const list = SITES.filter((s) => job === "all" || s.job === job);
 
   const go = (e: FormEvent) => {
@@ -58,7 +59,7 @@ export function VisitRoom({ userState, startJob, onDone }: { userState: UserStat
             {used.map((u) => {
               const s = SITES.find((x) => x.id === u.siteId)!;
               return (
-                <li key={u.siteId} className="flex min-h-[64px] items-center gap-3 px-3 py-2">
+                <li key={u.id} className="flex min-h-[64px] items-center gap-3 px-3 py-2">
                   <SiteMark site={s} />
                   <button type="button" onClick={() => setOpening(s)} className="min-h-[44px] min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-accent">
                     <span className="block text-sm font-medium">
@@ -69,8 +70,7 @@ export function VisitRoom({ userState, startJob, onDone }: { userState: UserStat
                   <button
                     type="button"
                     onClick={() => {
-                      setRemoved((r) => [...r, u.siteId]);
-                      onDone(u.canSpend ? `${s.name} can no longer spend your tokens.` : `${s.name} is disconnected.`);
+                      onDone(removeAccess(u));
                     }}
                     aria-label={u.canSpend ? `Stop ${s.name} spending your tokens` : `Disconnect ${s.name}`}
                     className="min-h-[44px] shrink-0 px-2 text-sm font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent"

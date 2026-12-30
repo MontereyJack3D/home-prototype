@@ -175,10 +175,10 @@ export function Gallery() {
 
         <Section name="PendingPill" note="Below the balance, only while a transaction is in flight. Disappears on confirm.">
           <Specimen label="Pending" pad>
-            <PendingPill label="Buying Yes · Arsenal" />
+            <PendingPill label="Buying Yes · Arsenal" href="/receipt" />
           </Specimen>
           <Specimen label="Confirmed (just before it hides)" pad>
-            <PendingPill label="Buying Yes · Arsenal" status="confirmed" />
+            <PendingPill label="Buying Yes · Arsenal" status="confirmed" href="/receipt" />
           </Specimen>
           <Specimen label="Interactive (confirms after 2s)" pad>
             <InteractivePending />
@@ -389,7 +389,7 @@ function InteractivePending() {
       Start a transaction
     </button>
   ) : (
-    <PendingPill label="Sending 0.002 ETH" status={status} />
+    <PendingPill label="Sending 0.002 ETH" status={status} href="/receipt" />
   );
 }
 

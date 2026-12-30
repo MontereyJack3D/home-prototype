@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { useAppStore } from "@/lib/store";
+import { useAppStore, usePersona } from "@/lib/store";
 import { usePortfolio, useFreshness, type Portfolio } from "@/lib/balanceService";
 import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
 import type { Perp } from "@/data/mock";
@@ -74,7 +74,7 @@ export function HomeScreen() {
       privacy={privacy}
       onTogglePrivacy={togglePrivacy}
       refreshing={refreshing}
-      showChange={userState !== "new" && !data?.firstMoveAt}
+      showChange={userState !== "new" && !!data?.stated.todayChangeUsd}
       extra={
         data && userState === "trader" ? (
           <p className="mt-1 text-sm text-secondary">
@@ -112,9 +112,9 @@ export function HomeScreen() {
             <BeforeHome data={data} balance={balance} />
           ) : null}
           {!showBefore && data && !loading && condition !== "error" && <ConditionBanner />}
-          {showBefore || !data || loading || condition === "error" ? null : userState === "new" ? (
+          {showBefore || !data || loading || condition === "error" ? null : data.fresh ? (
             <NewHome data={data} balance={balance} />
-          ) : userState === "holder" ? (
+          ) : userState !== "trader" ? (
             <HolderHome data={data} balance={balance} />
           ) : (
             <TraderHome data={data} balance={balance} />
@@ -146,11 +146,21 @@ function LoadingHome({ balance }: { balance: ReactNode }) {
 }
 
 function Pending() {
-  const pendingTx = useAppStore((s) => s.pendingTx);
-  if (!pendingTx) return null;
+  const all = usePersona((p) => p.pending);
+  const accountId = usePersona((p) => p.accountId);
+  const pending = all.filter((x) => x.accountId === accountId);
+  // The newest still moving, else the one that just confirmed.
+  const top = pending.find((x) => x.status === "pending") ?? pending[0];
+  if (!top) return null;
+  const more = pending.filter((x) => x !== top && x.status === "pending").length;
   return (
-    <div className="-mt-3">
-      <PendingPill label={pendingTx.label} status={pendingTx.status} />
+    <div className="-mt-3 flex items-center gap-2">
+      <PendingPill label={top.label} status={top.status} href={`/receipt?id=${top.id}`} />
+      {more > 0 && (
+        <Link href="/history" aria-label={`${more} more pending. See Activity`} className="flex min-h-[44px] shrink-0 items-center rounded-pill px-2 text-sm font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+          +{more} more
+        </Link>
+      )}
     </div>
   );
 }
@@ -199,13 +209,14 @@ function NewHome({ data, balance }: HomeProps) {
     <>
       <div className="pt-2">{balance}</div>
       <SafetyAlerts data={data} />
+      <Pending />
 
       <section aria-labelledby="ready-h" className="rounded-card border border-border bg-surface p-4">
         <h2 id="ready-h" className="font-display text-xl font-semibold">
           Your wallet is ready
         </h2>
         <p className="mt-1 text-sm text-secondary">
-          Add money with a card or bank, or move crypto in from another wallet.
+          Add funds with a card or bank, or move crypto in from another wallet.
         </p>
         <div className="mt-4 flex flex-col gap-2">
           <Link
@@ -325,7 +336,7 @@ function HolderHome({ data, balance }: HomeProps) {
 
       <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} caption={navVersion === "proposed" ? "Your 4 shortcuts · search for everything else" : "Your 4 shortcuts · everything else is in +"} />
 
-      {/* Only worth a bar when the money is split. A first purchase is one slice. */}
+      {/* Only worth a bar when the balance is split. A first purchase is one slice. */}
       {data.totals.predictionsUsd > 0 && data.totals.tokensUsd > 0 && (
         <AllocationBar
           privacy={privacy}
@@ -353,7 +364,7 @@ function HolderHome({ data, balance }: HomeProps) {
       )}
 
       {/* Just finished onboarding: confirm setup is complete, once, in one line. */}
-      {data.checklist?.every((c) => c.done) && (
+      {data.checklist?.every((c) => c.done) && data.transactions.length <= 1 && (
         <p className="flex min-h-[44px] items-center gap-2 rounded-card border border-gain/30 bg-gain/10 px-4 text-sm">
           <CheckIcon size={16} strokeWidth={2.25} className="text-gain" />
           Setup complete · {data.checklist.length} of {data.checklist.length} done

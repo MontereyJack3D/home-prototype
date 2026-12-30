@@ -20,16 +20,19 @@ export function BackHeader({
   subtitle,
   right,
   center = false,
+  onBack,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
   right?: ReactNode;
   center?: boolean;
+  /** For a step inside a flow. Defaults to going back in history. */
+  onBack?: () => void;
 }) {
   const back = useBack();
   return (
     <header className="sticky top-0 z-10 flex min-h-[60px] items-center gap-1 bg-bg px-2 pt-[max(env(safe-area-inset-top),12px)] pb-2 sm:pt-4">
-      <IconButton label="Back" onClick={back}>
+      <IconButton label="Back" onClick={onBack ?? back}>
         <ArrowLeftIcon size={20} />
       </IconButton>
       <div className={`min-w-0 flex-1 ${center ? "text-center" : ""}`}>

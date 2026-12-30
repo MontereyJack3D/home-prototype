@@ -1,23 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import { MOCK, type MockAccount, type UserState } from "@/data/mock";
-import { useAppStore } from "@/lib/store";
-import { accountFromFirstMove, type FirstMove } from "@/lib/firstMove";
+import { ACCOUNTS, EMPTY_ACCOUNT, MONEY, type AccountSeed } from "@/data/accounts";
+import { LIVE, TRADERS } from "@/data/explore";
+import { DEFAULT_SIGNALS, type MockAccount, type Notice, type Perp, type Transaction, type UserState } from "@/data/mock";
+import { applyPerps, applyPredictions, applyTokens, entryToTx, spendable, type Collectible, type Effect, type LedgerEntry } from "@/lib/ledger";
+import { formatTokenQty, marketBySymbol } from "@/lib/market";
+import { initialPersona, useAppStore, type Persona } from "@/lib/store";
+import { MUSD_BASE_APY } from "@/lib/firstMove";
 
 /**
  * Fake balance service. The one place screens get money numbers from.
  *
- * Every total is derived from line items (tokens, predictions, perps account),
- * so Home, the token drawer and any other screen always agree. Results are
- * cached per user state; the first read and every refresh take 600ms.
+ * Sample data plus the ledger (lib/ledger.ts) gives the current line items, and
+ * every total is derived from those, so all screens agree. The first read and
+ * every refresh take 600ms; confirmed changes show at once.
  */
 
 export const LOAD_MS = 600;
 
-export type Portfolio = MockAccount & {
+export type PerpsAccount = { cashUsd: number; equityUsd: number; positions: Perp[] };
+
+export type AccountSummary = { id: string; name: string; address: string; totalUsd: number; current: boolean };
+
+export type Portfolio = Omit<MockAccount, "perps" | "transactions" | "pendingTx" | "notifications"> & {
+  notifications: (Notice & { at: number })[];
   userState: UserState;
+  accountId: string;
+  address: string;
+  perps: PerpsAccount | null;
+  transactions: (Transaction & { at: number })[];
+  collectibles: Collectible[];
+  /** Nothing has happened in this wallet yet: Home shows the first-session layout. */
+  fresh: boolean;
+  /** The person started with an empty wallet in this demo. Keeps growth suggestions quiet. */
+  firstSession: boolean;
   totals: {
     totalUsd: number;
     tokensUsd: number;
@@ -26,157 +44,238 @@ export type Portfolio = MockAccount & {
     /** Sum of P&L on open predictions and perps. */
     openPnlUsd: number;
   };
-  /** When the fake fetch finished. 0 for totals computed without a fetch. */
+  accounts: AccountSummary[];
+  money: { balanceUsd: number; earnedMonthUsd: number; weeks: number[]; apyPct: number };
+  /** Every account plus the Money account, which is counted once. */
+  allUsd: number;
   loadedAt: number;
-  /** For a first-move portfolio: which first move it was built from. */
-  firstMoveAt?: number;
 };
-
-/** Cache key: a persona, or "first" for the account a New user's first move produced. */
-export type PortfolioKey = UserState | "first";
 
 // Work in cents so sums never drift (0.1 + 0.2 problems).
 const cents = (n: number) => Math.round(n * 100);
 const sum = (xs: number[]) => xs.reduce((a, n) => a + cents(n), 0) / 100;
 
-export function derivePortfolio(userState: UserState): Portfolio {
-  return deriveFrom(MOCK[userState], userState, true);
+export const accountSeeds = (state: UserState, p: Persona): AccountSeed[] => [
+  ...ACCOUNTS[state],
+  ...p.extraAccounts.map((a) => ({ ...a, base: EMPTY_ACCOUNT })),
+];
+
+const nameOf = (p: Persona, a: AccountSeed) => p.accountNames[a.id] ?? a.name;
+
+function lineItems(a: AccountSeed, p: Persona, extra: { accountId: string; effects: Effect[] }[] = []) {
+  const all = [...p.ledger, ...extra].flatMap((e) => e.effects.map((x) => ({ x, account: x.t === "token" && x.account ? x.account : e.accountId })));
+  const mine = all.filter((e) => e.account === a.id).map((e) => e.x);
+  const perpsBase = a.base.perps
+    ? { cashUsd: a.base.perps.equityUsd - sum(a.base.perps.positions.map((x) => x.marginUsd + x.pnlUsd)), positions: a.base.perps.positions }
+    : null;
+  const tokens = applyTokens(a.base.tokens, mine.filter((e) => e.t === "token"));
+  const predictions = applyPredictions(a.base.predictions, mine);
+  const perps = applyPerps(perpsBase, mine);
+  const perpsUsd = perps ? sum([perps.cashUsd, ...perps.positions.map((x) => x.marginUsd + x.pnlUsd)]) : 0;
+  const collectibles = mine.flatMap((e) => (e.t === "collectible" ? [e.item] : []));
+  return { tokens, predictions, perps, perpsUsd, collectibles };
 }
 
-/** Totals for the account a first move produced. Shown with the Holder layout. */
-export function deriveFirstMove(move: FirstMove): Portfolio {
-  return { ...deriveFrom(accountFromFirstMove(move), "holder", false), firstMoveAt: move.at };
+export function moneyBalance(state: UserState, p: Persona, extra: { effects: Effect[] }[] = []) {
+  return sum([MONEY[state].balanceUsd, ...[...p.ledger, ...extra].flatMap((e) => e.effects.map((x) => (x.t === "money" ? x.usd : 0)))]);
 }
 
-function deriveFrom(a: MockAccount, userState: UserState, check: boolean): Portfolio {
-  const tokensUsd = sum(a.tokens.map((t) => t.valueUsd));
-  const predictionsUsd = sum(a.predictions.map((p) => p.valueUsd));
-  const perpsUsd = a.perps?.equityUsd ?? 0;
-  const totalUsd = sum([tokensUsd, predictionsUsd, perpsUsd]);
-  const openPnlUsd = sum([
-    ...a.predictions.map((p) => p.pnlUsd),
-    ...(a.perps?.positions.map((p) => p.pnlUsd) ?? []),
-  ]);
+/** `inFlight` also takes off what pending transactions will spend, so nothing can be spent twice. */
+export function derivePortfolio(state: UserState, p: Persona, loadedAt = 0, inFlight = false): Portfolio {
+  const seeds = accountSeeds(state, p);
+  const acct = seeds.find((a) => a.id === p.accountId) ?? seeds[0];
+  const base = acct.base;
+  const leaving = inFlight
+    ? p.pending
+        .filter((x) => x.status === "pending")
+        .map((x) => ({ accountId: x.accountId, effects: x.effects.filter((e) => (e.t === "token" && e.qty < 0) || ((e.t === "money" || e.t === "perpsCash") && e.usd < 0)) }))
+    : [];
+  const items = lineItems(acct, p, leaving);
+  const moneyUsd = moneyBalance(state, p, leaving);
+  const others = seeds.map((a) => {
+    const i = a === acct ? items : lineItems(a, p, leaving);
+    return {
+      id: a.id,
+      name: nameOf(p, a),
+      address: a.address,
+      current: a === acct,
+      totalUsd: sum([...i.tokens.map((t) => t.valueUsd), ...i.predictions.map((x) => x.valueUsd), i.perpsUsd]),
+    };
+  });
 
-  if (check && process.env.NODE_ENV !== "production")
-    checkMock(userState, a, { totalUsd, tokensUsd, openPnlUsd });
+  let tokens = items.tokens.filter((t) => !p.hiddenTokens.includes(t.symbol));
+  // With one account, Home is everything this person has, so Money shows there as a row.
+  if (seeds.length === 1 && moneyUsd > 0)
+    tokens = [...tokens, { symbol: "musd", ticker: "mUSD", name: "Digital dollar", valueUsd: moneyUsd, note: `Earning about ${MUSD_BASE_APY.toFixed(1)}% in Money`, inMoney: true }];
+
+  const tokensUsd = sum(tokens.map((t) => t.valueUsd));
+  const predictionsUsd = sum(items.predictions.map((x) => x.valueUsd));
+  const totalUsd = sum([tokensUsd, predictionsUsd, items.perpsUsd]);
+  const openPnlUsd = sum([...items.predictions.map((x) => x.pnlUsd), ...(items.perps?.positions.map((x) => x.pnlUsd) ?? [])]);
+
+  const mineDone = p.ledger.filter((e) => e.accountId === acct.id);
+  const started = p.ledger.some((e) => e.effects.length > 0);
+  const change = base.stated.todayChangeUsd;
+  const signals = { ...DEFAULT_SIGNALS, ...base.signals };
 
   return {
-    ...a,
+    ...base,
+    userState: state,
+    accountId: acct.id,
+    accountName: nameOf(p, acct),
+    address: acct.address,
     // Largest holdings first, on every screen.
-    tokens: [...a.tokens].sort((x, y) => y.valueUsd - x.valueUsd),
-    userState,
-    totals: { totalUsd, tokensUsd, predictionsUsd, perpsUsd, openPnlUsd },
-    loadedAt: 0,
+    tokens: tokens.sort((x, y) => y.valueUsd - x.valueUsd),
+    predictions: items.predictions,
+    perps: items.perps && { ...items.perps, equityUsd: items.perpsUsd },
+    collectibles: items.collectibles,
+    transactions: [
+      ...mineDone.map((e) => ({ ...entryToTx(e), at: e.at })),
+      ...p.ledger.flatMap((e) => arrivedFromOwn(e, acct.id, seeds.find((a) => a.id === e.accountId), p)),
+      ...base.transactions.map((t) => ({ ...t, at: loadedAt - t.minsAgo * 60_000 })),
+    ].sort((x, y) => y.at - x.at),
+    fresh: state === "new" && totalUsd === 0 && moneyUsd === 0 && items.collectibles.length === 0,
+    firstSession: state === "new",
+    stated: {
+      ...base.stated,
+      todayChangePct: mineDone.length && totalUsd > change ? (change / (totalUsd - change)) * 100 : base.stated.todayChangePct,
+    },
+    watchlist: p.watch.flatMap((s) => {
+      const m = marketBySymbol(s);
+      return m ? [{ ticker: m.ticker, priceUsd: m.priceUsd, changePct: m.changePct["1D"] }] : [];
+    }),
+    incident: ACCOUNTS[state][0].base.incident,
+    usage: ACCOUNTS[state][0].base.usage,
+    notifications: noticesFor(state, p, loadedAt),
+    signals: {
+      ...signals,
+      recoveryPhraseBackedUp: true,
+      riskyApprovals: p.sites.filter((x) => x.risky).map((x) => ({ spender: x.spender ?? "A site", token: x.token ?? "tokens" })),
+      txCount: signals.txCount + mineDone.length,
+      hasCard: !!p.card,
+      postsTrades: !!p.sharing,
+      stakesEth: tokens.some((t) => t.symbol === "eth" && t.networks?.some((n) => n.network === "Staked")),
+    },
+    checklist:
+      state === "new"
+        ? [
+            { id: "backup", label: "Back up your wallet", done: true },
+            { id: "fund", label: "Add funds", done: started },
+            { id: "first-move", label: "Make your first move", done: started },
+          ]
+        : null,
+    totals: { totalUsd, tokensUsd, predictionsUsd, perpsUsd: items.perpsUsd, openPnlUsd },
+    accounts: others,
+    money: { ...MONEY[state], balanceUsd: moneyUsd, apyPct: MUSD_BASE_APY },
+    allUsd: sum([...others.map((a) => a.totalUsd), moneyUsd]),
+    loadedAt,
   };
 }
 
-/** Dev guard: the derived totals must equal the figures in the brief. */
-function checkMock(
-  state: UserState,
-  a: MockAccount,
-  d: { totalUsd: number; tokensUsd: number; openPnlUsd: number },
-) {
-  const fail = (what: string, got: number, want: number) =>
-    console.error(`[mock:${state}] ${what} is ${got}, expected ${want}`);
-  if (cents(d.totalUsd) !== cents(a.stated.totalUsd)) fail("total", d.totalUsd, a.stated.totalUsd);
-  if (cents(d.tokensUsd) !== cents(a.stated.tokensUsd)) fail("tokens", d.tokensUsd, a.stated.tokensUsd);
-  if (a.stated.openPnlUsd !== undefined && cents(d.openPnlUsd) !== cents(a.stated.openPnlUsd))
-    fail("open P&L", d.openPnlUsd, a.stated.openPnlUsd);
-  for (const t of a.tokens) {
-    if (t.networks && cents(sum(t.networks.map((n) => n.valueUsd))) !== cents(t.valueUsd))
-      fail(`${t.ticker} networks`, sum(t.networks.map((n) => n.valueUsd)), t.valueUsd);
-  }
+/** The other side of a move between two of your own accounts. */
+function arrivedFromOwn(e: LedgerEntry, accountId: string, from: AccountSeed | undefined, p: Persona): (Transaction & { at: number })[] {
+  const hit = e.effects.find((x) => x.t === "token" && x.account === accountId);
+  const m = hit?.t === "token" ? marketBySymbol(hit.symbol) : undefined;
+  if (!hit || hit.t !== "token" || !m || !from || e.accountId === accountId) return [];
+  const usd = Math.round(hit.qty * m.priceUsd * 100) / 100;
+  const name = nameOf(p, from);
+  return [
+    {
+      id: `${e.id}-in`, kind: "receive", title: `Received ${m.ticker}`, detail: `From ${name} · ${hit.network}`, amountUsd: usd, direction: "in", minsAgo: 0, at: e.at,
+      symbol: m.symbol, got: { label: formatTokenQty(hit.qty, m), usd, network: hit.network }, who: name, networks: [hit.network], feeUsd: 0, why: "A move between your own accounts. The fee was paid by the account that sent it.",
+    },
+  ];
 }
 
-export function fetchPortfolio(userState: UserState): Promise<Portfolio> {
-  return new Promise((resolve) => setTimeout(() => resolve({ ...derivePortfolio(userState), loadedAt: Date.now() }), LOAD_MS));
+/** Sample notices, plus one for anything that resolved or any copied trader who just traded. */
+function noticesFor(state: UserState, p: Persona, loadedAt: number): (Notice & { at: number })[] {
+  const done = p.ledger.flatMap((e) => (e.notice ? [{ id: `n-${e.id}`, ...e.notice, minsAgo: 0, at: e.at, unread: true }] : []));
+  const copies = Object.entries(p.copying).flatMap(([id, c]) => {
+    const trade = LIVE.find((l) => l.traderId === id);
+    const t = TRADERS.find((x) => x.id === id);
+    if (c.paused || !trade || !t || p.handledCopies.includes(trade.id)) return [];
+    const ticker = marketBySymbol(trade.symbol)!.ticker;
+    return [{ id: `n-copy-${trade.id}`, kind: "copy" as const, title: `${t.name} ${trade.verb.toLowerCase()} ${ticker}`, body: `Copy it with $${c.usd}, or skip it. Nothing happens until you approve.`, minsAgo: 0, at: c.since, unread: true, href: `/copy?trade=${trade.id}` }];
+  });
+  const seeded = ACCOUNTS[state][0].base.notifications.map((n) => ({ ...n, at: loadedAt - n.minsAgo * 60_000 }));
+  return [...done, ...copies, ...seeded].filter((n) => p.noticeTypes[n.kind]).sort((a, b) => b.at - a.at);
 }
 
-const ALL_STATES: UserState[] = ["new", "holder", "trader"];
+/** The untouched sample account, for Demo controls and the review page. */
+export const startingPortfolio = (state: UserState) => derivePortfolio(state, initialPersona(state));
+
+/** Dev guard, on the starting data only: derived totals must equal the figures in the brief. */
+function checkMock(state: UserState) {
+  const a = ACCOUNTS[state][0].base;
+  const d = startingPortfolio(state);
+  const check = (what: string, got: number, want: number) => {
+    if (cents(got) !== cents(want)) console.error(`[mock:${state}] ${what} is ${got}, expected ${want}`);
+  };
+  check("total", d.totals.totalUsd, a.stated.totalUsd);
+  check("tokens", d.totals.tokensUsd, a.stated.tokensUsd);
+  if (a.stated.openPnlUsd !== undefined) check("open P&L", d.totals.openPnlUsd, a.stated.openPnlUsd);
+  for (const t of a.tokens) if (t.networks) check(`${t.ticker} networks`, sum(t.networks.map((n) => n.valueUsd)), t.valueUsd);
+}
+const checked = new Set<UserState>();
 
 type BalanceStore = {
-  portfolios: Partial<Record<PortfolioKey, Portfolio>>;
-  loading: Partial<Record<PortfolioKey, boolean>>;
-  /** First load fetches every persona at once, so Demo controls can switch instantly. */
-  loadAll: () => Promise<void>;
-  /** Pull to refresh: re-fetch one portfolio, keeping its data on screen meanwhile. */
-  refresh: (key: PortfolioKey) => Promise<void>;
-  /** Right after onboarding: the purchase just happened, so show it with no loading state. */
-  primeFirstMove: (move: FirstMove) => void;
-};
-
-const fetchKey = (key: PortfolioKey): Promise<Portfolio | null> => {
-  if (key !== "first") return fetchPortfolio(key);
-  const move = useAppStore.getState().firstMove;
-  if (!move) return Promise.resolve(null);
-  return new Promise((resolve) =>
-    setTimeout(() => resolve({ ...deriveFirstMove(move), loadedAt: Date.now() }), LOAD_MS),
-  );
+  /** When each user's sample data finished loading. */
+  loadedAt: Partial<Record<UserState, number>>;
+  busy: boolean;
+  /** Loads every user at once, so Demo controls can switch instantly. Also used by pull to refresh. */
+  load: () => void;
 };
 
 export const useBalanceStore = create<BalanceStore>()((set, get) => ({
-  portfolios: {},
-  loading: {},
-  loadAll: async () => {
-    const { portfolios, loading } = get();
-    const todo = ALL_STATES.filter((st) => !portfolios[st] && !loading[st]);
-    if (todo.length === 0) return;
-    set((s) => ({ loading: { ...s.loading, ...Object.fromEntries(todo.map((st) => [st, true])) } }));
-    const results = await Promise.all(todo.map(fetchPortfolio));
-    set((s) => ({
-      portfolios: { ...s.portfolios, ...Object.fromEntries(results.map((p) => [p.userState, p])) },
-      loading: { ...s.loading, ...Object.fromEntries(todo.map((st) => [st, false])) },
-    }));
+  loadedAt: {},
+  busy: false,
+  load: () => {
+    if (get().busy) return;
+    set({ busy: true });
+    setTimeout(() => {
+      const at = Date.now();
+      set({ busy: false, loadedAt: { new: at, holder: at, trader: at } });
+    }, LOAD_MS);
   },
-  refresh: async (key) => {
-    if (get().loading[key]) return;
-    set((s) => ({ loading: { ...s.loading, [key]: true } }));
-    const p = await fetchKey(key);
-    set((s) => ({
-      portfolios: p ? { ...s.portfolios, [key]: p } : s.portfolios,
-      loading: { ...s.loading, [key]: false },
-    }));
-  },
-  primeFirstMove: (move) =>
-    set((s) => ({
-      portfolios: { ...s.portfolios, first: { ...deriveFirstMove(move), loadedAt: Date.now() } },
-    })),
 }));
 
 /**
- * Read the current user's portfolio.
+ * Read the current account.
  * `data` is null until the first load finishes: render skeletons, never $0.
- * After that, switching user state is instant (all personas are cached).
  * On refresh the previous data stays on screen while `refreshing` is true.
  */
 export function usePortfolio() {
   const userState = useAppStore((s) => s.userState);
-  const firstMoveAt = useAppStore((s) => s.firstMove?.at);
-  const key: PortfolioKey = userState === "holder" && firstMoveAt ? "first" : userState;
-  const cached = useBalanceStore((s) => s.portfolios[key] ?? null);
-  // A first-move portfolio from an older first move is stale.
-  const data = key === "first" && cached?.firstMoveAt !== firstMoveAt ? null : cached;
-  const busy = useBalanceStore((s) => !!s.loading[key]);
-  const loadAll = useBalanceStore((s) => s.loadAll);
-  const refresh = useBalanceStore((s) => s.refresh);
+  const persona = useAppStore((s) => s.personas[s.userState]);
+  const hydrated = useAppStore((s) => s.hydrated);
+  const loadedAt = useBalanceStore((s) => s.loadedAt[userState]);
+  const busy = useBalanceStore((s) => s.busy);
+  const load = useBalanceStore((s) => s.load);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (loadedAt === undefined) load();
+    if (process.env.NODE_ENV !== "production" && !checked.has(userState)) {
+      checked.add(userState);
+      checkMock(userState);
+    }
+  }, [loadedAt, load, userState]);
 
-  // After a reload the first-move portfolio is not cached yet: fetch it.
-  const needFirst = key === "first" && data === null;
-  useEffect(() => {
-    if (needFirst) refresh("first");
-  }, [needFirst, refresh]);
+  const ready = hydrated && loadedAt !== undefined;
+  const data = useMemo(() => (ready ? derivePortfolio(userState, persona, loadedAt) : null), [ready, userState, persona, loadedAt]);
+  return { data, loading: data === null, refreshing: busy && data !== null, refresh: load };
+}
 
-  return {
-    data,
-    loading: data === null,
-    refreshing: busy && data !== null,
-    refresh: () => refresh(key),
-  };
+/** The same account with everything in flight already taken off. Every spending flow reads this. */
+export function useSpendable(): Portfolio | null {
+  const userState = useAppStore((s) => s.userState);
+  const persona = useAppStore((s) => s.personas[s.userState]);
+  const { data } = usePortfolio();
+  const loadedAt = data?.loadedAt;
+  return useMemo(() => {
+    if (loadedAt === undefined) return null;
+    const p = derivePortfolio(userState, persona, loadedAt, true);
+    return { ...p, tokens: p.tokens.filter((t) => !t.inMoney && !t.unverified).map(spendable).filter((t) => t.valueUsd > 0).sort((a, b) => b.valueUsd - a.valueUsd) };
+  }, [loadedAt, userState, persona]);
 }
 
 /** "Updated just now", "Updated 12s ago", "Updated 3 min ago". Ticks every second. */

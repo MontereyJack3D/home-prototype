@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Token } from "@/data/mock";
 import { useAppStore } from "@/lib/store";
+import { leave, takeFrom } from "@/lib/fees";
 import { formatUsd } from "@/lib/format";
 import {
   formatQty,
@@ -224,14 +225,33 @@ function stepText(s: RouteStep, token: Token, to: string) {
 
 function Review({ token, draft, onBack }: { token: Token; draft: Draft; onBack: () => void }) {
   const router = useRouter();
-  const startPendingTx = useAppStore((s) => s.startPendingTx);
+  const startTx = useAppStore((s) => s.startTx);
   const amount = parseFloat(draft.amount) || 0;
   const quote = quoteSend(token, amount, draft.toNetwork);
   const qty = formatQty(amount, token);
 
   const confirm = () => {
-    startPendingTx(`Sending ${qty}`, SEND_RESOLVES_AFTER_MS);
-    router.push("/home");
+    const networks = quote.steps.flatMap((s) => (s.kind === "bridge" ? [s.from] : []));
+    const id = startTx({
+      label: `Sending ${qty}`,
+      resolveAfterMs: SEND_RESOLVES_AFTER_MS,
+      effects: leave(token.symbol, takeFrom(token, amount + quote.feeToken, draft.toNetwork)),
+      tx: {
+        kind: "send",
+        title: `Sent ${token.ticker}`,
+        detail: `To ${short(draft.recipient)} · ${draft.toNetwork}`,
+        amountUsd: Math.round(amount * unitPrice(token) * 100) / 100,
+        direction: "out",
+        symbol: token.symbol,
+        gave: { label: qty, usd: amount * unitPrice(token) },
+        got: { label: qty, network: draft.toNetwork },
+        feeUsd: quote.feeUsd,
+        networks: [...networks, draft.toNetwork],
+        who: draft.recipient,
+        why: `The fee came from your ${token.ticker}, on top of the ${qty} they received.`,
+      },
+    });
+    router.push(`/receipt?id=${id}`);
   };
 
   return (

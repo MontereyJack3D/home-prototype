@@ -52,6 +52,14 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - Buy: from a token page it opens on the amount for that token. From a generic entry point (Add funds, shortcut, + menu) it asks which token first. Amount with quick picks, Pay with sheet (Apple Pay, Card, Bank), network choice, and a quote before paying. A New wallet's first purchase counts as its first move.
 - Receive: one address and QR code, on screen right away, for every network that shares them. Tap the network count to see which. Networks with a different address format are separate rows below. From a token page it covers only that token's networks.
 
+## Actions change the account
+- Every confirmed action is written to a ledger, kept per user and saved across reloads. Totals, Home, Explore and Activity all read the sample data plus the ledger.
+- Starting balances never change: New $0, Holder $133.94, Trader $4,812.40.
+- Every spending flow has four steps: choose, review, pending, receipt. Review always answers: what leaves, what arrives, the total fee in dollars, how long, what could go wrong.
+- Several things can be in flight. Home shows the newest, with a count for the rest. Tapping it opens it: speed up or cancel.
+- The receipt says in one line what the app handled and why.
+- A New user stays New: after a first purchase, Home switches to the holdings layout and growth suggestions wait.
+
 ## Suggestion slots
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.
 - Growth: one card after the token list, never above holdings. "Not now" mutes that type for 14 days.
