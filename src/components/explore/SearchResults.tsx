@@ -12,7 +12,7 @@ import { formatPrice, formatUsd } from "@/lib/format";
 import { MARKET, RWA_MARKET } from "@/lib/market";
 import { useAppStore } from "@/lib/store";
 import { card } from "./parts";
-import { SiteMark } from "./VisitRoom";
+import { SiteMark } from "@/components/sites/SiteList";
 
 /**
  * One search for everything, in a fixed order: actions, what you own, then the rest.

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { usePersona } from "@/lib/store";
-import { useRemoveAccess } from "@/lib/sites";
+import { SiteList, SiteMark } from "@/components/sites/SiteList";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, GlobeIcon } from "@/components/icons";
 import { JOBS, SITES, type Job, type Site } from "@/data/explore";
@@ -12,7 +12,6 @@ import { card, Chips, primaryBtn } from "./parts";
 export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: (msg: string) => void }) {
   const [address, setAddress] = useState("");
   const [job, setJob] = useState<Job | "all">(startJob ?? "all");
-  const removeAccess = useRemoveAccess();
   const [opening, setOpening] = useState<Site | { unknown: string } | null>(null);
   const used = usePersona((p) => p.sites).filter((u) => u.siteId);
   const list = SITES.filter((s) => job === "all" || s.job === job);
@@ -55,32 +54,7 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
           <h2 id="used-h" className="font-display text-base font-semibold">
             Sites you&apos;ve used
           </h2>
-          <ul className={`mt-2 divide-y divide-border ${card}`}>
-            {used.map((u) => {
-              const s = SITES.find((x) => x.id === u.siteId)!;
-              return (
-                <li key={u.id} className="flex min-h-[64px] items-center gap-3 px-3 py-2">
-                  <SiteMark site={s} />
-                  <button type="button" onClick={() => setOpening(s)} className="min-h-[44px] min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-accent">
-                    <span className="block text-sm font-medium">
-                      {s.name} <span className="font-normal text-muted">· {u.lastUsed}</span>
-                    </span>
-                    <span className={`block text-xs ${u.canSpend ? "text-warning" : "text-muted"}`}>{u.access}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDone(removeAccess(u));
-                    }}
-                    aria-label={u.canSpend ? `Stop ${s.name} spending your tokens` : `Disconnect ${s.name}`}
-                    className="min-h-[44px] shrink-0 px-2 text-sm font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent"
-                  >
-                    {u.canSpend ? "Remove" : "Disconnect"}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <SiteList sites={used} onRemoved={onDone} />
         </section>
       )}
 
@@ -162,13 +136,5 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
         ))}
       </BottomSheet>
     </div>
-  );
-}
-
-export function SiteMark({ site }: { site: Site }) {
-  return (
-    <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-card bg-raised font-display text-sm font-semibold text-secondary">
-      {site.name[0]}
-    </span>
   );
 }

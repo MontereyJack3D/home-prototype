@@ -80,6 +80,11 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - The page always says where the earnings come from, what could go wrong, and that this is not a bank account. It never promises a return.
 - New sees three short lines and one button. Holder starts without a card and sees one plain page about it.
 
+## Activity
+- Pending first, then everything by day. Filters: All, Sent, Received, Trades, Predictions, Sites. Search covers tokens, people, sites and networks.
+- Every row opens a receipt. A failed one says why, says nothing left the wallet when that is true, and offers Try again with the same details.
+- Sites lists every site with access, when it was last used and what it can still do. Removing access is one tap. Visit and Security read the same list.
+
 ## Suggestion slots
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.
 - Growth: one card after the token list, never above holdings. "Not now" mutes that type for 14 days.

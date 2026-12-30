@@ -60,11 +60,13 @@ function Swap({ spend, bridge, intoMoney }: { spend: Portfolio; bridge: boolean;
   const askedFrom = params.get(intoMoney ? "token" : "from");
   // Bridging needs a token that lives on more than one network.
   const usable = bridge ? tokens.filter((t) => marketBySymbol(t.symbol)!.networks.length > 1) : tokens;
-  const firstFrom = usable.some((t) => t.symbol === askedFrom) ? askedFrom! : (usable[0]?.symbol ?? "");
   const askedTo = params.get("to") && marketBySymbol(params.get("to")!) ? params.get("to")! : null;
+  // A link can ask for a token this person no longer holds. Start from one they do, without its amount.
+  const holds = !askedFrom || usable.some((t) => t.symbol === askedFrom);
+  const firstFrom = askedFrom && holds ? askedFrom : ((usable.find((t) => t.symbol !== askedTo) ?? usable[0])?.symbol ?? "");
   const [from, setFrom] = useState(firstFrom);
   const [to, setTo] = useState(intoMoney ? "musd" : bridge ? firstFrom : (askedTo ?? defaultTo(firstFrom)));
-  const [text, setText] = useState(params.get("amount") ?? "");
+  const [text, setText] = useState(holds ? (params.get("amount") ?? "") : "");
   const [maxed, setMaxed] = useState(false);
   const [toNet, setToNet] = useState<string | null>(params.get("toNetwork"));
   const [fromNet, setFromNet] = useState<string | null>(params.get("fromNetwork"));

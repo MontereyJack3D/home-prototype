@@ -56,12 +56,16 @@ npm run lint
 | `/batch-sell` | Combine tokens under $1 into one. Unverified tokens are left out |
 | `/import` | Add a token or NFT by address, with a warning when it is not on a verified list |
 | `/scan` | Camera-style screen with three sample codes: an address, a payment request and a site |
+| `/money` | The Money account: balance, today's rate, what it earned, Add, Move out and Card |
+| `/money/add` | Add from tokens held, or a card or bank. `?token=dai` skips the picker |
+| `/money/out` | Move out. `?where=wallet`, `bank` or `person` |
+| `/money/card` | The card, or one page about getting one |
 | `/receive` | Receive: one address and QR code for every network that shares it, with others below. `/receive?token=eth` covers only that token's networks |
 | `/onboarding/save` | First-run flow: save |
 | `/onboarding/trade` | First-run flow: trade |
 | `/onboarding/predict` | First-run flow: predict |
 | `/receipt?id=` | One transaction. While it is in flight: speed up or cancel. Once done: the receipt |
-| `/history` | Every transaction, by day. Each row opens its receipt |
+| `/history` | Activity: pending first, then every transaction by day, with filters and search. Each row opens its receipt. `?view=sites` opens Sites, `?q=eth` fills in the search |
 | `/components` | Review page: every component in every state (full width, no phone frame) |
 
 ## Where things live
@@ -83,6 +87,7 @@ npm run lint
 - `src/lib/condition.ts`, `src/components/ConditionNotice.tsx`: failure states and their wording, shared by Home and Explore.
 - `src/lib/format.ts`: number formatting.
 - `src/components/home/BeforeHome.tsx` and `src/lib/beforeProblems.ts`: the annotated Before view shown when Demo controls is set to Before.
+- `src/components/sites/SiteList.tsx`: sites with access and one tap to remove it. Shared by Visit, Activity and Security.
 - `src/components/history/HistoryList.tsx`, `src/components/home/NotificationsSheet.tsx`: History (clock) and Notifications (bell).
 - `src/lib/suggestions.ts`: rule-based suggestion ranker. Each rule has states, a trigger over mock data, copy, CTA, type (safety or growth) and a metric. Safety alerts show under the balance and the top growth suggestion shows after the token list; Demo controls > Suggestions lists every rule and can force one.
 - `src/components/home/TokenList.tsx`: Home token rows, with tokens under $1 and unverified tokens folded into "Small balances".
