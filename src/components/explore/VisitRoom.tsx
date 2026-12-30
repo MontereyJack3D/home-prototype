@@ -1,18 +1,21 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAppStore, usePersona } from "@/lib/store";
 import { SiteList, SiteMark } from "@/components/sites/SiteList";
 import { BottomSheet } from "@/components/BottomSheet";
-import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, GlobeIcon } from "@/components/icons";
-import { JOBS, SITES, type Job, type Site } from "@/data/explore";
+import { AlertTriangleIcon, ChevronRightIcon, GlobeIcon } from "@/components/icons";
+import { cleanHost, findSite, JOBS, SITES, type Job } from "@/data/explore";
 import { card, Chips, primaryBtn } from "./parts";
 
 /** The browser, labeled as one, plus the sites this person has used and what each can still do. */
 export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: (msg: string) => void }) {
+  const router = useRouter();
   const [address, setAddress] = useState("");
   const [job, setJob] = useState<Job | "all">(startJob ?? "all");
-  const [opening, setOpening] = useState<Site | { unknown: string } | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
   const extension = useAppStore((s) => s.device === "extension");
   const used = usePersona((p) => p.sites).filter((u) => u.siteId);
   const list = SITES.filter((s) => job === "all" || s.job === job);
@@ -21,8 +24,9 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
     e.preventDefault();
     const q = address.trim().toLowerCase();
     if (!q) return;
-    const known = SITES.find((s) => s.host === q.replace(/^https?:\/\//, "").replace(/\/.*$/, "") || s.name.toLowerCase() === q);
-    setOpening(known ?? { unknown: address.trim() });
+    const known = findSite(q);
+    if (known) router.push(`/site?id=${known.id}`);
+    else setOpening(cleanHost(address));
   };
 
   return (
@@ -68,9 +72,8 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
         <ul className={`divide-y divide-border overflow-hidden ${card}`}>
           {list.map((s) => (
             <li key={s.id}>
-              <button
-                type="button"
-                onClick={() => setOpening(s)}
+              <Link
+                href={`/site?id=${s.id}`}
                 className="flex min-h-[64px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <SiteMark site={s} />
@@ -79,7 +82,7 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
                   <span className="block text-xs text-muted">{s.what}</span>
                 </span>
                 <ChevronRightIcon size={16} className="text-muted" />
-              </button>
+              </Link>
             </li>
           ))}
         </ul>
@@ -88,54 +91,23 @@ export function VisitRoom({ startJob, onDone }: { startJob: Job | null; onDone: 
       <BottomSheet
         open={!!opening}
         onClose={() => setOpening(null)}
-        title={opening ? ("unknown" in opening ? "We don't know this site" : `Connect to ${opening.name}?`) : "Site"}
+        title="We don't know this site"
         inPhoneFrame
       >
-        {opening && ("unknown" in opening ? (
+        {opening && (
           <div className="space-y-4">
             <p className="flex gap-3 rounded-card border border-warning/40 bg-warning/10 p-3 text-sm">
               <AlertTriangleIcon size={18} className="mt-0.5 shrink-0 text-warning" />
-              <span className="min-w-0 break-words">Check the spelling of <strong>{opening.unknown}</strong>. Copycat sites often change one letter.</span>
+              <span className="min-w-0 break-words">Check the spelling of <strong>{opening}</strong>. Copycat sites often change one letter.</span>
             </p>
             <button type="button" className={primaryBtn} onClick={() => setOpening(null)}>
               Go back
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setOpening(null);
-                onDone("Opening sites isn't part of this prototype.");
-              }}
-              className="min-h-[44px] w-full text-sm font-medium text-secondary focus-visible:outline-2 focus-visible:outline-accent"
-            >
+            <Link href={`/site?url=${encodeURIComponent(opening)}`} className="flex min-h-[44px] w-full items-center justify-center text-sm font-medium text-secondary focus-visible:outline-2 focus-visible:outline-accent">
               Open without connecting my wallet
-            </button>
+            </Link>
           </div>
-        ) : (
-          <div className="space-y-4">
-            <p className="text-sm text-muted">{opening.host}</p>
-            <ul className="space-y-3 rounded-card border border-border bg-raised p-4 text-sm">
-              <li className="flex gap-3">
-                <CheckIcon size={18} strokeWidth={2.25} className="shrink-0 text-gain" />
-                It can see your address and what you hold
-              </li>
-              <li className="flex gap-3">
-                <AlertTriangleIcon size={18} className="shrink-0 text-warning" />
-                It can&apos;t move anything unless you approve it
-              </li>
-            </ul>
-            <button
-              type="button"
-              className={primaryBtn}
-              onClick={() => {
-                setOpening(null);
-                onDone("Opening sites isn't part of this prototype.");
-              }}
-            >
-              Connect
-            </button>
-          </div>
-        ))}
+        )}
       </BottomSheet>
     </div>
   );

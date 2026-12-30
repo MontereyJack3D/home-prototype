@@ -7,7 +7,7 @@
 
 import { SHOP } from "@/data/shop";
 import type { UserState } from "@/data/mock";
-import { LOOKALIKE, RWA_MARKET } from "@/lib/market";
+import { LOOKALIKE, marketBySymbol, RWA_MARKET } from "@/lib/market";
 
 export { LOOKALIKE };
 
@@ -187,21 +187,63 @@ export type Trader = {
   /** Largest fall from a high in the same period. Shown as prominently as the return. */
   worstDropPct: number;
   copiers: number;
+  about: string;
+  /** What they trade, as shares that add up to 100. */
+  mix: { label: string; pct: number }[];
+  /** Newest first. Losses are listed like any other trade. */
+  past: { what: string; when: string; resultPct: number }[];
 };
 
 /** Already in rank order: steadiest first, not biggest return first. */
 export const TRADERS: Trader[] = [
-  { id: "maya", name: "Maya", focus: "Sports predictions", months: 8, returnPct: 14, worstDropPct: 9, copiers: 1204 },
-  { id: "rio", name: "Rio", focus: "BTC and ETH", months: 14, returnPct: 22, worstDropPct: 16, copiers: 3310 },
-  { id: "june", name: "June", focus: "Smaller tokens", months: 5, returnPct: 71, worstDropPct: 48, copiers: 902 },
+  { id: "maya", name: "Maya", focus: "Sports predictions", months: 8, returnPct: 14, worstDropPct: 9, copiers: 1204,
+    about: "Reads team news, bets small, and sells early more often than not.",
+    mix: [{ label: "Sports predictions", pct: 82 }, { label: "Other predictions", pct: 12 }, { label: "Digital dollars", pct: 6 }],
+    past: [
+      { what: "Yes on a playoff game", when: "3 days ago", resultPct: 11 },
+      { what: "No on a player transfer", when: "Last week", resultPct: -9 },
+      { what: "Yes on a season opener", when: "2 weeks ago", resultPct: 7 },
+      { what: "Yes on a cup final", when: "Last month", resultPct: 5 },
+    ],
+  },
+  { id: "rio", name: "Rio", focus: "BTC and ETH", months: 14, returnPct: 22, worstDropPct: 16, copiers: 3310,
+    about: "Trades the two largest tokens, holds for days, and always sets a way out.",
+    mix: [{ label: "BTC", pct: 54 }, { label: "ETH", pct: 33 }, { label: "SOL", pct: 13 }],
+    past: [
+      { what: "BTC long at 3x", when: "Yesterday", resultPct: 6 },
+      { what: "ETH", when: "4 days ago", resultPct: -8 },
+      { what: "SOL", when: "Last week", resultPct: 12 },
+      { what: "BTC long at 2x", when: "3 weeks ago", resultPct: -16 },
+    ],
+  },
+  { id: "june", name: "June", focus: "Smaller tokens", months: 5, returnPct: 71, worstDropPct: 48, copiers: 902,
+    about: "Buys small tokens early. Big wins, and big falls.",
+    mix: [{ label: "Smaller tokens", pct: 76 }, { label: "LINK", pct: 18 }, { label: "ETH", pct: 6 }],
+    past: [
+      { what: "ARB", when: "2 days ago", resultPct: 38 },
+      { what: "UNI", when: "Last week", resultPct: -31 },
+      { what: "OP", when: "2 weeks ago", resultPct: 64 },
+      { what: "POL", when: "Last month", resultPct: -48 },
+    ],
+  },
 ];
 
-export type LiveTrade = { id: string; traderId: string; verb: "Bought" | "Sold"; symbol: string; amountUsd: number; ago: string; note?: string };
+export type LiveTrade = { id: string; traderId: string; verb: "Bought" | "Sold"; symbol: string; amountUsd: number; ago: string; note?: string;
+  /** Set when it is a prediction rather than a token. */
+  marketId?: string;
+  side?: "Yes" | "No";
+  /** False for trades that only show on a profile or as an alert, not in the live list. */
+  listed?: boolean;
+};
 export const LIVE: LiveTrade[] = [
   { id: "l1", traderId: "rio", verb: "Bought", symbol: "eth", amountUsd: 1200, ago: "4m", note: "Adding after a slow week. Out below $1,380." },
   { id: "l2", traderId: "june", verb: "Bought", symbol: "link", amountUsd: 420, ago: "18m" },
   { id: "l3", traderId: "rio", verb: "Sold", symbol: "sol", amountUsd: 640, ago: "1h", note: "Taking half off." },
+  { id: "l4", traderId: "maya", verb: "Bought", symbol: "usdc", marketId: "m-nfc", side: "Yes", amountUsd: 60, ago: "26m", note: "Two starters are back this week.", listed: false },
 ];
+
+/** What was traded, in a few words: "ETH", or "Yes on 49ers reach the title game?". */
+export const liveWhat = (l: LiveTrade) => (l.marketId ? `${l.side} on ${predictionById(l.marketId)!.question}` : marketBySymbol(l.symbol)!.ticker);
 
 // ---------- Visit ----------
 
@@ -219,6 +261,12 @@ export const SITES: Site[] = [
   { id: "harbor", name: "Harbor Lend", host: "harborlend.example", job: "earn", what: "Lend tokens and earn a changing rate" },
   { id: "townhall", name: "Townhall", host: "townhall.example", job: "vote", what: "Vote with governance tokens like OP" },
   { id: "easel", name: "Easel", host: "easel.example", job: "collect", what: "Buy and sell digital art" },
+];
+
+/** Art for sale on Easel. Made up. */
+export const ART = [
+  { id: "quiet-harbour", name: "Quiet Harbour", by: "By Ola", usd: 6, art: "linear-gradient(170deg,#d9d2f0,#8b7fc2 50%,#3d356b)" },
+  { id: "red-kite", name: "Red Kite", by: "By Tomas", usd: 2, art: "linear-gradient(150deg,#f6d0c0,#d4694f 55%,#6d2b25)" },
 ];
 
 export type SiteAccess = {
@@ -255,3 +303,18 @@ export const USED_SITES: Record<UserState, SiteAccess[]> = {
 };
 
 export const siteById = (id: string | null) => [...SITES, SHOP].find((s) => s.id === id);
+
+/** What someone typed, down to the address: no https, no path. */
+export const cleanHost = (typed: string) => typed.trim().replace(/^https?:\/\//i, "").replace(/[/?#].*$/, "").slice(0, 60);
+/** A site we know, by address or name. */
+export const findSite = (typed: string) => [...SITES, SHOP].find((s) => s.host === cleanHost(typed).toLowerCase() || s.name.toLowerCase() === typed.trim().toLowerCase());
+
+// ---------- Vote ----------
+
+export type Proposal = { id: string; title: string; about: string; yes: string; no: string; ends: string; forPct: number };
+export const PROPOSALS: Record<string, Proposal[]> = {
+  op: [
+    { id: "grants", title: "Fund new app builders", about: "Set aside 2 million OP for people who build apps on Optimism this year.", yes: "The grants go ahead", no: "The OP stays in the shared fund", ends: "Ends in 3 days", forPct: 71 },
+    { id: "fees", title: "Lower fees for small transfers", about: "Cut the network fee on transfers under $20 by half for six months.", yes: "Small transfers get cheaper", no: "Fees stay as they are", ends: "Ends in 6 days", forPct: 58 },
+  ],
+};

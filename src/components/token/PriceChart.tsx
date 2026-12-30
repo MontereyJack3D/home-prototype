@@ -17,11 +17,16 @@ export function PriceChart({
   range,
   onRange,
   onScrub,
+  format = formatPrice,
+  what = "price",
 }: {
   market: MarketInfo;
   range: Range;
   onRange: (r: Range) => void;
   onScrub: (point: { price: number; label: string } | null) => void;
+  format?: (n: number) => string;
+  /** What the line is, for screen readers. */
+  what?: string;
 }) {
   const series = useMemo(() => priceSeries(market, range), [market, range]);
   const [hover, setHover] = useState<number | null>(null);
@@ -58,7 +63,7 @@ export function PriceChart({
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`${market.name} price, ${range}: from ${formatPrice(series[0])} to ${formatPrice(series[last])}`}
+        aria-label={`${market.name}, ${what}, ${range}: from ${format(series[0])} to ${format(series[last])}`}
         className="h-[180px] w-full touch-pan-y select-none"
         onPointerMove={pick}
         onPointerDown={pick}

@@ -1,23 +1,27 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { UserState } from "@/data/mock";
 import { formatUsd } from "@/lib/format";
-import { BottomSheet } from "@/components/BottomSheet";
-import { CheckIcon, CopyIcon } from "@/components/icons";
+import { CopyingCard, CopySheet, Face, FollowButton, Stat } from "@/components/follow/parts";
+import { CopyIcon } from "@/components/icons";
 import { LIVE, TRADERS, type Trader } from "@/data/explore";
-import { useAppStore } from "@/lib/store";
+import { usePersona } from "@/lib/store";
 import { marketBySymbol } from "@/lib/market";
-import { Amounts, card, ChangeText, Chips, primaryBtn, Spark } from "./parts";
+import type { Done } from "./ExploreScreen";
+import { card, ChangeText, Chips, Spark } from "./parts";
 
 type View = "live" | "top" | "following";
 
 /** Traders: what they did, how it went, and how badly it has gone before. */
-export function FollowRoom({ userState, openId, onDone }: { userState: UserState; openId: string | null; onDone: (msg: string) => void }) {
+export function FollowRoom({ userState, openId, onDone }: { userState: UserState; openId: string | null; onDone: Done }) {
   const [view, setView] = useState<View>(openId ? "top" : "live");
-  const [following, setFollowing] = useState<string[]>(userState === "trader" ? ["rio"] : []);
+  const following = usePersona((p) => p.following);
+  const copyingMap = usePersona((p) => p.copying);
+  const sharing = usePersona((p) => !!p.sharing);
+  const copied = TRADERS.filter((t) => copyingMap[t.id]);
   const [copying, setCopying] = useState<Trader | null>(null);
-  const toggle = (id: string) => setFollowing((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
   const byId = (id: string) => TRADERS.find((t) => t.id === id)!;
   const list = view === "following" ? TRADERS.filter((t) => following.includes(t.id)) : openId ? [byId(openId) ?? TRADERS[0], ...TRADERS.filter((t) => t.id !== openId)] : TRADERS;
 
@@ -36,7 +40,7 @@ export function FollowRoom({ userState, openId, onDone }: { userState: UserState
 
       {view === "live" && (
         <ul className="flex flex-col gap-2">
-          {LIVE.map((l) => {
+          {LIVE.filter((l) => l.listed !== false).map((l) => {
             const t = byId(l.traderId);
             const m = marketBySymbol(l.symbol)!;
             return (
@@ -44,7 +48,10 @@ export function FollowRoom({ userState, openId, onDone }: { userState: UserState
                 <div className="flex items-center gap-3">
                   <Face trader={t} />
                   <p className="min-w-0 flex-1 text-sm">
-                    <span className="font-medium">{t.name}</span> <span className="text-secondary">{l.verb.toLowerCase()}</span>{" "}
+                    <Link href={`/trader?id=${t.id}`} className="font-medium hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                      {t.name}
+                    </Link>{" "}
+                    <span className="text-secondary">{l.verb.toLowerCase()}</span>{" "}
                     <span className="font-medium">
                       {formatUsd(l.amountUsd).replace(".00", "")} of {m.ticker}
                     </span>
@@ -74,34 +81,26 @@ export function FollowRoom({ userState, openId, onDone }: { userState: UserState
 
       {view !== "live" && (
         <>
+          {view === "following" && copied.map((t) => <CopyingCard key={t.id} trader={t} onEdit={() => setCopying(t)} onDone={onDone} />)}
           {view === "top" && <p className="text-xs text-muted">Steadiest first, not biggest gain first. Last 90 days.</p>}
           {list.length === 0 ? (
             <p className={`p-4 text-sm text-secondary ${card}`}>You don&apos;t follow anyone yet. Following is free and never trades for you.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {list.map((t) => {
-                const on = following.includes(t.id);
                 return (
                   <li key={t.id} className={`p-4 ${card}`}>
                     <div className="flex items-center gap-3">
                       <Face trader={t} />
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-medium">{t.name}</h3>
-                        <p className="text-xs text-muted">
-                          {t.focus} · {t.months} months
-                        </p>
+                        <Link href={`/trader?id=${t.id}`} className="block rounded-card hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                          <h3 className="font-medium">{t.name}</h3>
+                          <p className="text-xs text-muted">
+                            {t.focus} · {t.months} months
+                          </p>
+                        </Link>
                       </div>
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggle(t.id)}
-                        className={`flex min-h-[44px] items-center gap-1 rounded-pill border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent ${
-                          on ? "border-accent text-accent" : "border-border hover:bg-raised"
-                        }`}
-                      >
-                        {on && <CheckIcon size={14} strokeWidth={2.25} />}
-                        {on ? "Following" : "Follow"}
-                      </button>
+                      <FollowButton trader={t} />
                     </div>
                     <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-sm">
                       <Stat k="Return" v={`+${t.returnPct}%`} cls="text-gain" />
@@ -125,68 +124,13 @@ export function FollowRoom({ userState, openId, onDone }: { userState: UserState
       )}
 
       {userState === "trader" && (
-        <button
-          type="button"
-          onClick={() => onDone("Sharing setup isn't part of this prototype.")}
-          className="min-h-[64px] rounded-card border border-accent/40 bg-accent/10 px-4 py-3 text-left text-sm hover:brightness-125 focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <span className="block font-medium">Share your own trades</span>
-          <span className="block text-secondary">Earn 15% of the fees when someone copies you. Your balance stays private.</span>
-        </button>
+        <Link href="/share" className="flex min-h-[64px] flex-col justify-center rounded-card border border-accent/40 bg-accent/10 px-4 py-3 text-left text-sm hover:brightness-125 focus-visible:outline-2 focus-visible:outline-accent">
+          <span className="block font-medium">{sharing ? "You share your trades" : "Share your own trades"}</span>
+          <span className="block text-secondary">{sharing ? "Change what people see, or stop." : "Earn 15% of the fees when someone copies you. Your balance stays private."}</span>
+        </Link>
       )}
 
       <CopySheet key={copying?.id ?? "none"} trader={copying} onClose={() => setCopying(null)} onDone={onDone} />
-    </div>
-  );
-}
-
-function CopySheet({ trader: t, onClose, onDone }: { trader: Trader | null; onClose: () => void; onDone: (msg: string) => void }) {
-  const [amount, setAmount] = useState(10);
-  const offline = useAppStore((s) => s.condition === "offline");
-  if (!t) return null;
-  return (
-    <BottomSheet open onClose={onClose} title={`Copy ${t.name}`} inPhoneFrame>
-      <div className="space-y-4">
-        <p className="text-sm text-secondary">When {t.name} trades, we&apos;ll show you the same trade at your size. Nothing happens until you approve it.</p>
-        <div>
-          <p className="mb-2 text-sm font-medium">Your size per trade</p>
-          <Amounts values={[10, 25, 50]} value={amount} onChange={setAmount} />
-        </div>
-        <p className="rounded-card border border-warning/40 bg-warning/10 p-3 text-sm">
-          {t.name}&apos;s worst drop in the last 90 days was {t.worstDropPct}%. On ${amount}, that&apos;s {formatUsd((amount * t.worstDropPct) / 100)}. Past results don&apos;t tell you what comes next.
-        </p>
-        <button
-          type="button"
-          disabled={offline}
-          className={primaryBtn}
-          onClick={() => {
-            onClose();
-            onDone(`You'll be asked before each ${t.name} trade.`);
-          }}
-        >
-          {offline ? "You're offline" : "Ask me before each trade"}
-        </button>
-        <p className="text-center text-xs text-muted">{t.name} earns a share of the fee when you copy a trade.</p>
-      </div>
-    </BottomSheet>
-  );
-}
-
-const FACE = ["from-accent to-gain", "from-warning to-loss", "from-gain to-accent"];
-function Face({ trader }: { trader: Trader }) {
-  const i = TRADERS.indexOf(trader);
-  return (
-    <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-display font-semibold text-bg ${FACE[i % FACE.length]}`}>
-      {trader.name[0]}
-    </span>
-  );
-}
-
-function Stat({ k, v, cls = "text-fg" }: { k: string; v: string; cls?: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted">{k}</dt>
-      <dd className={`font-display font-medium ${cls}`}>{v}</dd>
     </div>
   );
 }

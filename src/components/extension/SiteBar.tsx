@@ -1,16 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { SHOP } from "@/data/shop";
-import { usePortfolio } from "@/lib/balanceService";
-import { useRemoveAccess } from "@/lib/sites";
 import { useAppStore, usePersona } from "@/lib/store";
-import { BottomSheet } from "@/components/BottomSheet";
-import { secondaryCls } from "@/components/flow/kit";
 import { CollapseIcon, ExpandIcon } from "@/components/icons";
-import { ChoiceGroup } from "@/components/onboarding/parts";
 import { ConnectSheet } from "@/components/sites/ConnectSheet";
+import { ManageSheet } from "@/components/sites/ManageSheet";
 
 /** Extension only: which site is on the page behind, what it can do, and full screen. */
 export function SiteBar() {
@@ -47,51 +43,7 @@ export function SiteBar() {
         </button>
       </div>
       <ConnectSheet site={SHOP} open={ask?.kind === "connect" || (ask?.kind === "buy" && !linked)} onClose={close} onConnected={() => buying && router.push(`/checkout?item=${buying}`)} />
-      <Manage open={ask?.kind === "manage" && linked} onClose={close} />
+      <ManageSheet site={SHOP} open={ask?.kind === "manage" && linked} onClose={close} />
     </>
-  );
-}
-
-function Manage({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { data } = usePortfolio();
-  const patch = useAppStore((s) => s.patch);
-  const access = usePersona((p) => p.sites.find((x) => x.siteId === SHOP.id));
-  const offline = useAppStore((s) => s.condition === "offline");
-  const remove = useRemoveAccess();
-  const [said, setSaid] = useState("");
-  if (!data || !access) return null;
-  const sees = access.accountId ?? "main";
-  return (
-    <BottomSheet open={open} onClose={onClose} title={SHOP.name} inPhoneFrame>
-      <div className="space-y-4">
-        <p className="text-sm text-secondary">It can see one account. It can&apos;t move anything unless you approve it.</p>
-        <ChoiceGroup
-          legend="Account it can see"
-          name="site-account"
-          layout="card"
-          options={data.accounts.map((a) => ({ value: a.id, label: a.name }))}
-          value={sees}
-          onChange={(accountId) => {
-            const name = data.accounts.find((a) => a.id === accountId)!.name;
-            patch((p) => ({ sites: p.sites.map((x) => (x.id === access.id ? { ...x, accountId, access: `Can see your ${name} address` } : x)) }));
-            setSaid(`It now sees ${name}.`);
-          }}
-        />
-        <p role="status" className={said ? "text-sm text-secondary" : "sr-only"}>
-          {said}
-        </p>
-        <button
-          type="button"
-          disabled={offline}
-          onClick={() => {
-            remove(access);
-            onClose();
-          }}
-          className={secondaryCls}
-        >
-          {offline ? "You're offline. Connect to disconnect it" : "Disconnect"}
-        </button>
-      </div>
-    </BottomSheet>
   );
 }

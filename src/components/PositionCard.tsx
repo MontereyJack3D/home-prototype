@@ -5,7 +5,12 @@ import { AlertTriangleIcon, CandlesIcon, ChevronRightIcon, TargetIcon } from "@/
 import { HIDDEN } from "@/components/BalanceBlock";
 import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
 
-type Common = { privacy?: boolean; href?: string };
+type Common = {
+  privacy?: boolean;
+  href?: string;
+  /** Opens this when tapped, looks the same, and leaves room for an action button. */
+  to?: string;
+};
 
 export type PositionCardProps =
   | (Common & { variant: "prediction"; position: Prediction })
@@ -24,11 +29,13 @@ export function PositionCard(props: PositionCardProps) {
 
 function Shell({
   href,
+  to,
   warning,
   label,
   children,
 }: {
   href?: string;
+  to?: string;
   warning?: boolean;
   label: string;
   children: ReactNode;
@@ -41,7 +48,9 @@ function Shell({
       {children}
     </Link>
   ) : (
-    <article aria-label={label} className={cls}>
+    <article aria-label={label} className={to ? `relative ${cls} hover:bg-raised` : cls}>
+      {/* Covers the card, so an action button inside can still be its own target. */}
+      {to && <Link href={to} aria-label={`Open ${label}`} className="absolute inset-0 rounded-card focus-visible:outline-2 focus-visible:outline-accent" />}
       {children}
     </article>
   );
@@ -55,9 +64,9 @@ function Pnl({ value, privacy }: { value: number; privacy?: boolean }) {
   );
 }
 
-function PredictionBody({ position: p, privacy, href }: Common & { position: Prediction }) {
+function PredictionBody({ position: p, privacy, href, to }: Common & { position: Prediction }) {
   return (
-    <Shell href={href} label={`Prediction: ${p.market}, ${p.side}`}>
+    <Shell href={href} to={to} label={`Prediction: ${p.market}, ${p.side}`}>
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-accent">
           <TargetIcon size={18} />
@@ -82,6 +91,7 @@ function PerpBody({
   position: p,
   privacy,
   href,
+  to,
   markPrice,
   action,
 }: Common & { position: Perp; markPrice?: number; action?: { label: string; onClick: () => void } }) {
@@ -91,6 +101,7 @@ function PerpBody({
   return (
     <Shell
       href={href}
+      to={to}
       warning={p.nearLiquidation}
       label={`Perp: ${p.asset} ${p.leverage}x ${p.side}${p.nearLiquidation ? ", close to liquidation" : ""}`}
     >
@@ -134,7 +145,7 @@ function PerpBody({
             <button
               type="button"
               onClick={action.onClick}
-              className="min-h-[44px] shrink-0 rounded-pill bg-warning px-4 text-sm font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
+              className="relative min-h-[44px] shrink-0 rounded-pill bg-warning px-4 text-sm font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
             >
               {action.label}
             </button>

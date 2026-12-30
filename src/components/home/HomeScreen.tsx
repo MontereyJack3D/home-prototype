@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useAppStore, usePersona } from "@/lib/store";
-import { usePortfolio, useFreshness, type Portfolio } from "@/lib/balanceService";
+import { usePortfolio, useFreshness, useSpendable, type Portfolio } from "@/lib/balanceService";
 import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
 import type { Perp } from "@/data/mock";
 import { useSuggestions } from "@/lib/useSuggestions";
@@ -27,7 +27,6 @@ import { TokenList } from "@/components/home/TokenList";
 import { SuggestionCard } from "@/components/SuggestionCard";
 import { AllocationBar } from "@/components/AllocationBar";
 import { BottomNav } from "@/components/BottomNav";
-import { BottomSheet } from "@/components/BottomSheet";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import {
   CheckIcon,
@@ -41,7 +40,9 @@ import {
   TargetIcon,
   type IconComponent,
 } from "@/components/icons";
-import { primaryCls, secondaryCls } from "@/components/flow/kit";
+import { primaryCls, secondaryCls, useMoney } from "@/components/flow/kit";
+import { MarginSheet } from "@/components/perps/PositionScreen";
+import { markOf } from "@/lib/perps";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 
 // The Before view is a demo comparison: loaded only when it is switched on (Demo controls preloads it).
@@ -405,15 +406,25 @@ function HolderHome({ data, balance }: HomeProps) {
           slices={[
             { label: "Predictions", valueUsd: data.totals.predictionsUsd, color: "var(--color-accent)" },
             { label: "Tokens", valueUsd: data.totals.tokensUsd, color: "var(--color-gain)" },
+            ...(data.totals.perpsUsd > 0 ? [{ label: "Perps", valueUsd: data.totals.perpsUsd, color: "var(--color-warning)" }] : []),
           ]}
         />
+      )}
+
+      {!!data.perps?.positions.length && (
+        <section aria-labelledby="perps-h" className="space-y-2">
+          <SectionHeader id="perps-h" title="Perps" value={money(data.totals.perpsUsd)} />
+          {data.perps.positions.map((p) => (
+            <PositionCard key={p.id} variant="perp" position={p} markPrice={markOf(p.asset)} privacy={privacy} to={`/position?id=${p.id}`} />
+          ))}
+        </section>
       )}
 
       {data.predictions.length > 0 && (
         <section aria-labelledby="pred-h" className="space-y-2">
           <SectionHeader id="pred-h" title="Predictions" value={money(data.totals.predictionsUsd)} />
           {data.predictions.map((p) => (
-            <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} />
+            <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} to={`/market?id=${p.marketId}`} />
           ))}
         </section>
       )}
@@ -499,8 +510,8 @@ function TraderHome({ data, balance }: HomeProps) {
   const runShortcut = useRunAction();
   const paused = usePaused(shortcuts);
   const [marginFor, setMarginFor] = useState<Perp | null>(null);
+  const spend = useSpendable();
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
-  const markPrice = (asset: string) => data.watchlist.find((w) => w.ticker === asset)?.priceUsd;
   const positionsUsd = data.totals.perpsUsd + data.totals.predictionsUsd;
 
   return (
@@ -512,20 +523,22 @@ function TraderHome({ data, balance }: HomeProps) {
 
       <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} caption={navVersion === "proposed" ? "Picked for how you trade · change them in search" : "Picked for how you trade · change them in +"} />
 
-      {(!!data.perps?.positions.length || data.predictions.length > 0) && <section aria-labelledby="open-h" className="space-y-2">
+      {(!!data.perps || data.predictions.length > 0) && <section aria-labelledby="open-h" className="space-y-2">
         <SectionHeader id="open-h" title="Open positions" value={money(positionsUsd)} />
         {data.perps?.positions.map((p) => (
           <PositionCard
             key={p.id}
             variant="perp"
             position={p}
-            markPrice={markPrice(p.asset)}
+            markPrice={markOf(p.asset)}
             privacy={privacy}
+            to={`/position?id=${p.id}`}
             action={p.nearLiquidation ? { label: "Add margin", onClick: () => setMarginFor(p) } : undefined}
           />
         ))}
+        {data.perps && data.perps.positions.length === 0 && <PerpsAccountRow usd={data.perps.cashUsd} />}
         {data.predictions.map((p) => (
-          <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} />
+          <PositionCard key={p.id} variant="prediction" position={p} privacy={privacy} to={`/market?id=${p.marketId}`} />
         ))}
       </section>}
 
@@ -541,12 +554,23 @@ function TraderHome({ data, balance }: HomeProps) {
 
       <ExploreLink label="Find markets, traders and earn in Explore" />
 
-      <AddMarginSheet
-        position={marginFor}
-        availableUsd={data.tokens.find((t) => t.symbol === "usdc")?.valueUsd ?? 0}
-        onClose={() => setMarginFor(null)}
-      />
+      {marginFor && spend && <MarginSheet p={marginFor} spend={spend} onClose={() => setMarginFor(null)} />}
     </>
+  );
+}
+
+/** Free margin still counts in the total, so it keeps a place on Home when nothing is open. */
+function PerpsAccountRow({ usd }: { usd: number }) {
+  const money = useMoney();
+  return (
+    <Link href="/position" className="flex min-h-[64px] items-center gap-3 rounded-card border border-border bg-surface px-4 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent">
+      <span className="flex-1">
+        <span className="block font-medium">Perps account</span>
+        <span className="block text-sm text-muted">Nothing open. Free to use or take out</span>
+      </span>
+      <span className="font-display">{money(usd)}</span>
+      <ChevronRightIcon size={16} className="text-muted" />
+    </Link>
   );
 }
 
@@ -600,69 +624,5 @@ function Collectibles({ data }: { data: Portfolio }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-const MARGIN_STEPS = [50, 100, 250];
-
-function AddMarginSheet({
-  position,
-  availableUsd,
-  onClose,
-}: {
-  position: Perp | null;
-  availableUsd: number;
-  onClose: () => void;
-}) {
-  const [amount, setAmount] = useState(100);
-  return (
-    <BottomSheet
-      open={!!position}
-      onClose={onClose}
-      title={position ? `Add margin to ${position.asset} ${position.side.toLowerCase()}` : "Add margin"}
-      inPhoneFrame
-    >
-      {position && (
-        <div className="space-y-4">
-          <p className="text-sm text-secondary">
-            Adding margin moves your liquidation price further from the current price, so the
-            position is less likely to close on its own.
-          </p>
-          <div className="rounded-card border border-border bg-raised p-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted">Liquidation price now</span>
-              <span className="text-warning">{formatPrice(position.liqPrice)}</span>
-            </div>
-            <div className="mt-1 flex justify-between">
-              <span className="text-muted">Available USDC</span>
-              <span>{formatUsd(availableUsd)}</span>
-            </div>
-          </div>
-          <div role="radiogroup" aria-label="Amount" className="grid grid-cols-3 gap-2">
-            {MARGIN_STEPS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={amount === v}
-                onClick={() => setAmount(v)}
-                className={`min-h-[44px] rounded-pill border text-sm font-medium ${
-                  amount === v ? "border-accent bg-accent/10 text-fg" : "border-border text-secondary hover:bg-raised"
-                }`}
-              >
-                {formatUsd(v).replace(".00", "")}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[48px] w-full rounded-pill bg-accent font-semibold text-bg hover:brightness-110"
-          >
-            Review adding {formatUsd(amount).replace(".00", "")}
-          </button>
-        </div>
-      )}
-    </BottomSheet>
   );
 }

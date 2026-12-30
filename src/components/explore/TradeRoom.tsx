@@ -5,19 +5,20 @@ import { useState } from "react";
 import type { Portfolio } from "@/lib/balanceService";
 import { formatPrice, formatUsd } from "@/lib/format";
 import { HIDDEN } from "@/components/BalanceBlock";
-import { BottomSheet } from "@/components/BottomSheet";
 import { TokenAvatar } from "@/components/TokenRow";
 import { ChevronRightIcon } from "@/components/icons";
 import { PERP_SYMBOLS, RWAS, TRADE_KINDS, type TradeKind } from "@/data/explore";
 import { MARKET, marketBySymbol, type MarketInfo } from "@/lib/market";
 import { useAppStore } from "@/lib/store";
-import { Amounts, card, ChangeText, Chips, primaryBtn, Spark } from "./parts";
+import { PerpTicket } from "@/components/perps/PerpTicket";
+import type { PerpSide } from "@/lib/perps";
+import { card, ChangeText, Chips, Spark } from "./parts";
 
 const rowCls =
   "flex min-h-[64px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent";
 
 /** Everything with a price. Tokens, RWAs and perps share one list, so there is one place to look. */
-export function TradeRoom({ data, startKind, openPerp, onDone }: { data: Portfolio; startKind: TradeKind; openPerp?: string | null; onDone: (msg: string) => void }) {
+export function TradeRoom({ data, startKind, openPerp, startSide }: { data: Portfolio; startKind: TradeKind; openPerp?: string | null; startSide: PerpSide }) {
   const [kind, setKind] = useState<TradeKind>(startKind);
   const [perp, setPerp] = useState<MarketInfo | null>(openPerp && PERP_SYMBOLS.includes(openPerp) ? marketBySymbol(openPerp)! : null);
   const privacy = useAppStore((s) => s.privacyMode);
@@ -70,7 +71,7 @@ export function TradeRoom({ data, startKind, openPerp, onDone }: { data: Portfol
         <Group id="t-rwa" title="Real-world assets" note="Tokens that follow something outside crypto">
           {RWAS.map((r) => (
             <li key={r.symbol}>
-              <button type="button" onClick={() => onDone(`${r.name}: the buy screen isn't part of this prototype.`)} className={rowCls}>
+              <Link href={`/token/${r.symbol}`} className={rowCls}>
                 <TokenAvatar symbol={r.symbol} ticker={r.ticker} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.name}</span>
@@ -82,7 +83,7 @@ export function TradeRoom({ data, startKind, openPerp, onDone }: { data: Portfol
                     <ChangeText pct={r.changePct} />
                   </span>
                 </span>
-              </button>
+              </Link>
             </li>
           ))}
         </Group>
@@ -110,7 +111,7 @@ export function TradeRoom({ data, startKind, openPerp, onDone }: { data: Portfol
         </Group>
       )}
 
-      <PerpSheet market={perp} experienced={!!data.perps} onClose={() => setPerp(null)} onDone={onDone} />
+      <PerpTicket key={perp?.symbol ?? "none"} market={perp} startSide={startSide} experienced={!!data.perps} onClose={() => setPerp(null)} />
     </div>
   );
 }
@@ -134,90 +135,5 @@ function Group({ id, title, note, onMore, children }: { id: string; title: strin
       </div>
       <ul className={`mt-1 divide-y divide-border overflow-hidden ${card}`}>{children}</ul>
     </section>
-  );
-}
-
-const LEVERS = [2, 5, 10];
-
-/**
- * Opens on the lowest leverage and says, in dollars and percent, what would close the trade.
- * Someone who has never traded perps sees the lesson first.
- */
-function PerpSheet({
-  market,
-  experienced,
-  onClose,
-  onDone,
-}: {
-  market: MarketInfo | null;
-  experienced: boolean;
-  onClose: () => void;
-  onDone: (msg: string) => void;
-}) {
-  const [lever, setLever] = useState(2);
-  const offline = useAppStore((s) => s.condition === "offline");
-  const [amount, setAmount] = useState(25);
-  // Sample maths: a position closes a little before losses reach the amount put in.
-  const dropPct = 95 / lever;
-  const liq = market ? market.priceUsd * (1 - dropPct / 100) : 0;
-
-  return (
-    <BottomSheet open={!!market} onClose={onClose} title={market ? `${market.ticker} perp` : "Perp"} inPhoneFrame>
-      {market && (
-        <div className="space-y-4">
-          <p className="text-sm text-secondary">
-            {experienced
-              ? `You're choosing a long: it gains if ${market.ticker} goes up.`
-              : `New to perps? You put in some of your own and borrow the rest. Gains and losses both get bigger. This example gains if ${market.ticker} goes up.`}
-          </p>
-          <div>
-            <p className="mb-2 text-sm font-medium">You put in</p>
-            <Amounts values={[10, 25, 50]} value={amount} onChange={setAmount} />
-          </div>
-          <div>
-            <p className="mb-2 text-sm font-medium">Leverage</p>
-            <div role="radiogroup" aria-label="Leverage" className="grid grid-cols-3 gap-2">
-              {LEVERS.map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  role="radio"
-                  aria-checked={l === lever}
-                  onClick={() => setLever(l)}
-                  className={`min-h-[44px] rounded-pill border text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent ${
-                    l === lever ? "border-accent bg-accent/10 text-fg" : "border-border text-secondary hover:bg-raised"
-                  }`}
-                >
-                  {l}x
-                </button>
-              ))}
-            </div>
-          </div>
-          <div aria-live="polite" className="rounded-card border border-warning/40 bg-warning/10 p-4">
-            <p className="font-display text-base font-semibold">
-              A {dropPct.toFixed(dropPct < 10 ? 1 : 0)}% drop would cost you all ${amount}
-            </p>
-            <p className="mt-1 text-sm text-secondary">
-              If {market.ticker} falls to {formatPrice(Math.round(liq))}, the trade closes by itself. That&apos;s your liquidation price.
-            </p>
-            <div aria-hidden className="mt-3 h-2 overflow-hidden rounded-full bg-raised">
-              <div className="h-full rounded-full bg-warning transition-[width]" style={{ width: `${dropPct}%` }} />
-            </div>
-            <p className="mt-1 text-xs text-muted">Room to fall before it closes. More leverage, less room.</p>
-          </div>
-          <button
-            type="button"
-            disabled={offline}
-          className={primaryBtn}
-            onClick={() => {
-              onClose();
-              onDone("The order screen isn't part of this prototype. Nothing was traded.");
-            }}
-          >
-            {offline ? "You're offline" : <>Review ${amount} at {lever}x</>}
-          </button>
-        </div>
-      )}
-    </BottomSheet>
   );
 }

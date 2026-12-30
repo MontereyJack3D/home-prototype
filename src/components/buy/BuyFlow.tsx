@@ -21,6 +21,7 @@ import { ConditionBanner } from "@/components/ConditionNotice";
 import { FlowPage, Fresh, MainButton, ReviewDetails, useConfirm, type Problem } from "@/components/flow/kit";
 import { scrollPhoneToTop } from "@/components/onboarding/parts";
 import { TokenAvatar } from "@/components/TokenRow";
+import { SwitchRow } from "@/components/ui/Switch";
 import { BackHeader } from "@/components/ui/BackHeader";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, SearchIcon } from "@/components/icons";
 
@@ -133,6 +134,7 @@ function BuyAmount({ m, start }: { m: MarketInfo; start: string }) {
   const [method, setMethod] = useState<PayMethod>("apple");
   const [network, setNetwork] = useState(m.networks[0]);
   const [picking, setPicking] = useState(false);
+  const [allowed, setAllowed] = useState(!m.rwa);
 
   const amount = parseFloat(raw) || 0;
   const q = buyQuote(m, amount, method);
@@ -141,7 +143,9 @@ function BuyAmount({ m, start }: { m: MarketInfo; start: string }) {
       ? { text: `The least you can buy is ${formatUsd(BUY_MIN_USD)}.`, fix: { label: `Make it ${shortUsd(BUY_MIN_USD)}`, run: () => setRaw(String(BUY_MIN_USD)) } }
       : amount > BUY_MAX_USD
         ? { text: `The most you can buy at once is ${formatUsd(BUY_MAX_USD)}.`, fix: { label: `Make it ${shortUsd(BUY_MAX_USD)}`, run: () => setRaw(String(BUY_MAX_USD)) } }
-        : null;
+        : !allowed
+          ? { text: "Turn on \"I'm allowed to buy this\" above to continue." }
+          : null;
   const pm = PAY_METHODS.find((p) => p.id === method)!;
   const label = shortUsd(amount);
   const money = m.symbol === "musd";
@@ -176,7 +180,9 @@ function BuyAmount({ m, start }: { m: MarketInfo; start: string }) {
               ? ["mUSD aims to stay worth $1, but it could fall below.", "It is not a bank account and is not insured.", "The rate it earns can change."]
               : m.stable
                 ? [`${m.ticker} aims to stay worth $1, but it could fall below.`]
-                : ["The price can move before it completes, so you may get slightly less.", `${m.ticker} can lose value after you buy it.`]
+                : m.rwa
+                  ? ["You own a token that follows a price, not the thing itself. If the company behind it fails, you could lose it.", "Its price can fall."]
+                  : ["The price can move before it completes, so you may get slightly less.", `${m.ticker} can lose value after you buy it.`]
           }
         />
       </FlowPage>
@@ -243,6 +249,20 @@ function BuyAmount({ m, start }: { m: MarketInfo; start: string }) {
           <span className="text-sm font-medium text-accent">Change</span>
           <ChevronDownIcon size={16} className="text-muted" />
         </button>
+
+        {m.rwa && (
+          <section aria-label="Before you buy" className="overflow-hidden rounded-card border border-border bg-surface">
+            <div className="space-y-2 px-4 pt-3 text-sm">
+              <p>
+                <span className="font-medium">Follows:</span> <span className="text-secondary">{m.rwa.follows}.</span>
+              </p>
+              <p>
+                <span className="font-medium">Might not be allowed:</span> <span className="text-secondary">{m.rwa.notFor}</span>
+              </p>
+            </div>
+            <SwitchRow label="I'm allowed to buy this" hint="Where I live, and none of the above applies" on={allowed} onChange={setAllowed} />
+          </section>
+        )}
 
         {m.networks.length > 1 && !money && (
           <fieldset>

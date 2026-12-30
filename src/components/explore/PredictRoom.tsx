@@ -12,7 +12,7 @@ import { HIDDEN } from "@/components/BalanceBlock";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ChevronRightIcon } from "@/components/icons";
 import { PREDICTIONS, sideCents as cents, TOPICS, type PredictionMarket, type Topic } from "@/data/explore";
-import { useAppStore } from "@/lib/store";
+import { useAppStore, usePersona } from "@/lib/store";
 import { Amounts, card, Chips } from "./parts";
 
 type Ticket = { market: PredictionMarket; side: "Yes" | "No" };
@@ -25,6 +25,7 @@ export function PredictRoom({ data, openId }: { data: Portfolio; openId: string 
   const privacy = useAppStore((s) => s.privacyMode);
   const list = PREDICTIONS.filter((m) => topic === "All" || m.topic === topic);
   const open = data.predictions.length;
+  const resolved = usePersona((p) => p.resolved);
 
   return (
     <div className="flex flex-col gap-4">
@@ -45,13 +46,17 @@ export function PredictRoom({ data, openId }: { data: Portfolio; openId: string 
               {m.topic} · {m.closes} · {m.volume}
             </p>
             <div className="mt-1 flex items-start justify-between gap-3">
-              <h3 className="font-display text-base font-semibold leading-snug">{m.question}</h3>
+              <h3 className="font-display text-base font-semibold leading-snug">
+                <Link href={`/market?id=${m.id}`} className="-my-2 block rounded-card py-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+                  {m.question}
+                </Link>
+              </h3>
               <span className="shrink-0 text-right">
                 <span className="block font-display text-lg font-semibold leading-tight">{m.yesCents}%</span>
                 <span className="block text-xs text-muted">chance</span>
               </span>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            {resolved[m.id] ? <p className="mt-3 text-sm text-secondary">Decided: {resolved[m.id]}</p> : <div className="mt-3 grid grid-cols-2 gap-2">
               {(["Yes", "No"] as const).map((side) => (
                 <button
                   key={side}
@@ -64,7 +69,7 @@ export function PredictRoom({ data, openId }: { data: Portfolio; openId: string 
                   <span className="font-display font-medium text-secondary">{cents(m, side)}¢</span>
                 </button>
               ))}
-            </div>
+            </div>}
           </li>
         ))}
       </ul>
@@ -81,7 +86,8 @@ export function TicketSheet({ ticket, onClose }: { ticket: Ticket | null; onClos
   const [feeId, setFeeId] = useState<string | null>(null);
   const spend = useSpendable();
   const confirm = useConfirm();
-  if (!ticket || !spend) return null;
+  const decided = usePersona((p) => !!ticket && !!p.resolved[ticket.market.id]);
+  if (!ticket || !spend || decided) return null;
   const { market, side } = ticket;
   const wins = Math.floor((amount / (cents(market, side) / 100)) * 100) / 100;
   const pay = planPay(spend.tokens, amount, payId, "Network A", feeId);

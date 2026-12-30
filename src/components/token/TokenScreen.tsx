@@ -16,6 +16,8 @@ import {
   type MarketInfo,
   type Range,
 } from "@/lib/market";
+import { spendable } from "@/lib/ledger";
+import { LENT, STAKED } from "@/lib/networks";
 import { maxSendable, networkAmounts, totalQty, unitPrice } from "@/lib/sendRoute";
 import { dayLabel } from "@/lib/timeline";
 import { shares } from "@/components/AllocationBar";
@@ -57,7 +59,8 @@ const TILE: Record<TileId, { label: string; Icon: IconComponent }> = {
  * Sell sits next to it only when there is something to sell.
  */
 export function pickTiles(state: UserState, held: boolean, funded: boolean, m: MarketInfo): TileId[] {
-  if (!funded) return ["receive", "more"];
+  // Real-world assets are bought from their own page, which asks who can buy them first.
+  if (!funded || (m.rwa && !held)) return ["receive", "more"];
   if (state === "trader" && m.perps) return held ? ["long", "short", "swap", "send"] : ["long", "short", "swap", "receive"];
   if (m.stable) return held ? ["send", "money", "swap", "receive"] : ["receive", "money", "swap"];
   return held ? ["swap", "send", "receive", "more"] : ["swap", "receive", "more"];
@@ -212,6 +215,20 @@ export function TokenScreen({ symbol }: { symbol: string }) {
             About {m.name}
           </h2>
           <p className="mt-1 text-sm text-secondary">{m.about}</p>
+          {m.rwa && (
+            <dl className="mt-3 divide-y divide-border rounded-card border border-border px-4 text-sm">
+              {[
+                ["What it follows", m.rwa.follows],
+                ["When the price moves", m.rwa.hours],
+                ["Who might not be allowed to buy it", m.rwa.notFor],
+              ].map(([k, v]) => (
+                <div key={k} className="py-3">
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="mt-1">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <dl className="mt-3 divide-y divide-border rounded-card border border-border px-4 text-sm">
             {[
               ["Market cap", compactUsd(m.marketCapUsd)],
@@ -251,9 +268,12 @@ function YourBalance({
 }) {
   const nets = networkAmounts(token);
   const multi = nets.length > 1;
+  // Staked or lent tokens count here, but can't be sent.
+  const free = spendable(token);
+  const freeNets = networkAmounts(free);
   const pct = shares(nets.map((n) => n.valueUsd));
-  const largest = [...nets].sort((a, b) => b.qty - a.qty)[0];
-  const spendableUsd = largest ? maxSendable(token, largest.network) * unitPrice(token) : token.valueUsd;
+  const largest = [...freeNets].sort((a, b) => b.qty - a.qty)[0];
+  const spendableUsd = largest ? maxSendable(free, largest.network) * unitPrice(free) : 0;
 
   return (
     <section aria-labelledby="bal-h" className="space-y-3">
@@ -275,7 +295,7 @@ function YourBalance({
             {!m.stable && <span className={`block text-sm ${pnlColor(m.changePct["1D"])}`}>{m.changePct["1D"] > 0 ? "+" : ""}{m.changePct["1D"].toFixed(2)}% today</span>}
           </span>
         </div>
-        {multi && (
+        {(multi || freeNets.length < nets.length) && (
           <ul aria-label="By network" className="border-t border-border px-4">
             {nets.map((n, i) => (
               <li key={n.network} className="py-3">
@@ -292,12 +312,17 @@ function YourBalance({
                 <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-border">
                   <div className="h-full rounded-full bg-accent" style={{ width: `${pct[i]}%` }} />
                 </div>
+                {(n.network === STAKED || n.network === LENT) && (
+                  <Link href={`/${n.network === STAKED ? "stake" : "lend"}?token=${m.symbol}&out=1`} className="flex min-h-[44px] items-center text-sm font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent">
+                    {n.network === STAKED ? "Unstake" : "Take it back"}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
         )}
       </div>
-      {multi && (
+      {freeNets.length > 1 && (
         <p className="flex gap-3 rounded-card border border-accent/30 bg-accent/10 p-3 text-sm">
           <GlobeIcon size={18} className="mt-1 shrink-0 text-accent" />
           <span>

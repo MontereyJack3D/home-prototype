@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { ACCOUNTS, EMPTY_ACCOUNT, MONEY, type AccountSeed } from "@/data/accounts";
-import { LIVE, TRADERS } from "@/data/explore";
+import { LIVE, liveWhat, TRADERS } from "@/data/explore";
 import { DEFAULT_SIGNALS, type MockAccount, type Notice, type Perp, type Transaction, type UserState } from "@/data/mock";
 import { applyPerps, applyPredictions, applyTokens, entryToTx, spendable, type Collectible, type Effect, type LedgerEntry } from "@/lib/ledger";
 import { formatTokenQty, marketBySymbol } from "@/lib/market";
@@ -63,7 +63,8 @@ export const accountSeeds = (state: UserState, p: Persona): AccountSeed[] => [
 const nameOf = (p: Persona, a: AccountSeed) => p.accountNames[a.id] ?? a.name;
 
 function lineItems(a: AccountSeed, p: Persona, extra: { accountId: string; effects: Effect[] }[] = []) {
-  const all = [...p.ledger, ...extra].flatMap((e) => e.effects.map((x) => ({ x, account: x.t === "token" && x.account ? x.account : e.accountId })));
+  // The ledger is newest first. Changes apply in the order they happened.
+  const all = [...[...p.ledger].reverse(), ...extra].flatMap((e) => e.effects.map((x) => ({ x, account: x.t === "token" && x.account ? x.account : e.accountId })));
   const mine = all.filter((e) => e.account === a.id).map((e) => e.x);
   const perpsBase = a.base.perps
     ? { cashUsd: a.base.perps.equityUsd - sum(a.base.perps.positions.map((x) => x.marginUsd + x.pnlUsd)), positions: a.base.perps.positions }
@@ -194,8 +195,7 @@ function noticesFor(state: UserState, p: Persona, loadedAt: number): (Notice & {
     const trade = LIVE.find((l) => l.traderId === id);
     const t = TRADERS.find((x) => x.id === id);
     if (c.paused || !trade || !t || p.handledCopies.includes(trade.id)) return [];
-    const ticker = marketBySymbol(trade.symbol)!.ticker;
-    return [{ id: `n-copy-${trade.id}`, kind: "copy" as const, title: `${t.name} ${trade.verb.toLowerCase()} ${ticker}`, body: `Copy it with $${c.usd}, or skip it. Nothing happens until you approve.`, minsAgo: 0, at: c.since, unread: true, href: `/copy?trade=${trade.id}` }];
+    return [{ id: `n-copy-${trade.id}`, kind: "copy" as const, title: `${t.name} ${trade.verb.toLowerCase()} ${liveWhat(trade)}`, body: `Copy it with $${c.usd}, or skip it. Nothing happens until you approve.`, minsAgo: 0, at: c.since, unread: true, href: `/copy?trade=${trade.id}` }];
   });
   const seeded = ACCOUNTS[state][0].base.notifications.map((n) => ({ ...n, at: loadedAt - n.minsAgo * 60_000 }));
   return [...done, ...copies, ...seeded].filter((n) => p.noticeTypes[n.kind]).sort((a, b) => b.at - a.at);

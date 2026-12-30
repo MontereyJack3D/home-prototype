@@ -28,9 +28,9 @@ export type PayPlan = {
 
 const MARGIN = 1.01; // room for the fee when deciding if a token is big enough
 
-export function planPay(tokens: Token[], usd: number, chosen: string | null, network = "Network A", feeChoice: string | null = null): PayPlan {
+export function planPay(tokens: Token[], usd: number, chosen: string | null, network = "Network A", feeChoice: string | null = null, notWith?: string): PayPlan {
   const enough = tokens
-    .filter((t) => t.valueUsd >= usd * MARGIN + 0.2)
+    .filter((t) => t.symbol !== notWith && t.valueUsd >= usd * MARGIN + 0.2)
     .sort((a, b) => Number(!!marketBySymbol(b.symbol)?.stable) - Number(!!marketBySymbol(a.symbol)?.stable) || b.valueUsd - a.valueUsd);
   const options: PayOption[] = [
     ...enough.map((t) => ({ id: t.symbol, label: t.ticker, hint: `You have ${formatUsd(t.valueUsd)}` })),

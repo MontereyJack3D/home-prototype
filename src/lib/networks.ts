@@ -19,4 +19,6 @@ export const BRIDGE_FEE_USD = 0.12;
 /** Holdings that are staked or lent sit outside the four networks: they count, but can't be spent. */
 export const isLocked = (network: string) => !NETWORKS.some((n) => n.id === network);
 export const STAKED = "Staked";
+/** On its way back from staking. Counted, but can't be used yet. */
+export const UNSTAKING = "Unstaking, ready in 2 days";
 export const LENT = "Lent on Harbor Lend";

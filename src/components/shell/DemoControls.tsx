@@ -7,6 +7,7 @@ import { formatUsd } from "@/lib/format";
 import { useSuggestions } from "@/lib/useSuggestions";
 import type { RuleResult } from "@/lib/suggestions";
 import { CONDITIONS } from "@/lib/condition";
+import { resolveMarket } from "@/lib/resolve";
 import { BEFORE_PROBLEMS } from "@/lib/beforeProblems";
 
 const STATES: { id: UserState; label: string; hint: string }[] = [
@@ -189,6 +190,8 @@ function ControlsTab() {
         <p className="text-sm text-muted">{CONDITIONS.find((c) => c.id === condition)?.hint}. Works on every screen.</p>
       </section>
 
+      <DecideMarkets />
+
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-medium text-secondary">Compare</h3>
         <label className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-card border border-border px-4 py-3">
@@ -241,6 +244,36 @@ function ControlsTab() {
         Concept only. Not affiliated with any wallet brand. All balances are sample data.
       </p>
     </div>
+  );
+}
+
+/** Ends an open prediction, so both endings can be shown. */
+function DecideMarkets() {
+  const { data } = usePortfolio();
+  const open = data?.predictions ?? [];
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-sm font-medium text-secondary">Decide a prediction</h3>
+      {open.length === 0 && <p className="text-sm text-muted">No open predictions for this user. Reset brings them back.</p>}
+      {open.map((p) => (
+        <div key={p.id} className="flex items-center gap-2 rounded-card border border-border py-1 pl-4 pr-2">
+          <span className="min-w-0 flex-1 text-sm">
+            {p.market} <span className="text-muted">· {p.side}</span>
+          </span>
+          {(["Won", "Lost"] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-label={`Decide ${p.market} as ${r.toLowerCase()}`}
+              onClick={() => resolveMarket(p.marketId, (r === "Won") === (p.side === "Yes") ? "Yes" : "No")}
+              className="min-h-[44px] rounded-card px-2 text-sm font-medium text-accent hover:bg-raised"
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+      ))}
+    </section>
   );
 }
 

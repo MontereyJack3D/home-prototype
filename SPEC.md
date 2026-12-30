@@ -85,6 +85,26 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - Every row opens a receipt. A failed one says why, says nothing left the wallet when that is true, and offers Try again with the same details.
 - Sites lists every site with access, when it was last used and what it can still do. Removing access is one tap. Visit and Security read the same list.
 
+## Perps
+- Leverage starts at the lowest. The ticket shows the liquidation price in dollars and as a percent move before anything else is asked.
+- Before a first perp, three questions on what leverage and liquidation mean. A wrong answer explains and lets them try again. It is asked once.
+- A position page always shows how far it is from liquidation, then Add margin, Reduce, Close and Stop loss.
+
+## Predictions
+- A market page shows the chance over time, how it is decided and when it closes. Shares can be sold early at the going price.
+- Winnings are paid out on their own. A loss says how much was lost, and that it can't be more than was put in.
+
+## Traders
+- Return always sits next to worst drop, and losing trades are listed with the winners.
+- Copying never trades without asking. Each trade opens a review at the person's own size, which they can skip. Pause and stop are one tap.
+- Sharing starts with today's trades. The setup page lists what is public and what never is.
+
+## Sites, lending, staking and voting
+- The in-app browser keeps the wallet's bar on top: back, the address, and what the site can see. A typed address that isn't known warns first and never connects by itself.
+- Lent and staked tokens still count in the balance but can't be spent. The token page takes them back.
+- Every rate says it can change and names what could go wrong. Voting is free and moves nothing.
+- Real-world assets say what they follow, when the price moves and who might not be allowed to buy them. Buying asks the person to confirm they are allowed.
+
 ## Extension
 - The same app in a 380 by 600 panel, hanging from the top right of a made-up site. Same tabs, order, names and rules.
 - Extension adds a bar for the site on the page: its name, what it can do, and one tap to change which account it sees or to disconnect. It also adds full screen.

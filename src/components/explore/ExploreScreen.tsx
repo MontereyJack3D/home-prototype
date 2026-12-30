@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { BottomNav } from "@/components/BottomNav";
@@ -17,6 +18,9 @@ import { SearchResults } from "./SearchResults";
 import { TradeRoom } from "./TradeRoom";
 import { VisitRoom } from "./VisitRoom";
 
+export type DoneLink = { label: string; href: string };
+export type Done = (msg: string, link?: DoneLink) => void;
+
 /**
  * Explore: things I could own or use. Things I already own stay on Home.
  *
@@ -32,9 +36,10 @@ export function ExploreScreen() {
   const { data } = usePortfolio();
   const [query, setQuery] = useState<string | null>(null);
   // Kept with the address it was shown on, so it never follows the person to another screen.
-  const [shown, setShown] = useState<{ msg: string; at: string } | null>(null);
+  const [shown, setShown] = useState<{ msg: string; at: string; link?: DoneLink } | null>(null);
   const at = params.toString();
   const notice = shown?.at === at ? shown.msg : null;
+  const noticeLink = notice ? shown?.link : undefined;
 
   const asked = params.get("room");
   const room: RoomId = isRoom(asked) ? asked : "foryou";
@@ -45,7 +50,7 @@ export function ExploreScreen() {
     setShown(null);
     router.push(id === "foryou" ? "/explore" : `/explore?room=${id}`, { scroll: false });
   };
-  const say = (msg: string) => setShown({ msg, at });
+  const say = (msg: string, link?: DoneLink) => setShown({ msg, at, link });
 
   return (
     <div className="flex min-h-full flex-col">
@@ -127,7 +132,12 @@ export function ExploreScreen() {
         <div role="status" className="px-4">
           {notice && (
             <div className="mb-2 flex items-center gap-2 rounded-card border border-border bg-raised py-1 pl-4 pr-1 text-sm shadow-lg">
-              <span className="flex-1">{notice}</span>
+              <span className="flex-1 py-2">{notice}</span>
+              {noticeLink && (
+                <Link href={noticeLink.href} className="flex min-h-[44px] items-center px-2 font-semibold text-accent focus-visible:outline-2 focus-visible:outline-accent">
+                  {noticeLink.label}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => setShown(null)}
@@ -145,12 +155,12 @@ export function ExploreScreen() {
   );
 }
 
-function Room({ room, data, onDone }: { room: RoomId; data: Portfolio; onDone: (msg: string) => void }) {
+function Room({ room, data, onDone }: { room: RoomId; data: Portfolio; onDone: Done }) {
   const params = useSearchParams();
   const open = params.get("open");
   switch (room) {
     case "trade":
-      return <TradeRoom data={data} openPerp={open} startKind={TRADE_KINDS.find((k) => k.id === params.get("kind"))?.id ?? "all"} onDone={onDone} />;
+      return <TradeRoom data={data} openPerp={open} startKind={TRADE_KINDS.find((k) => k.id === params.get("kind"))?.id ?? "all"} startSide={params.get("side") === "short" ? "Short" : "Long"} />;
     case "predict":
       return <PredictRoom data={data} openId={open} />;
     case "follow":

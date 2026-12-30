@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ART, siteById } from "@/data/explore";
 import { PRINTS, SHOP } from "@/data/shop";
 import type { Portfolio } from "@/lib/balanceService";
 import { formatUsd } from "@/lib/format";
@@ -27,7 +28,9 @@ function Buy({ spend, id }: { spend: Portfolio; id: string | null }) {
   const [payWith, setPayWith] = useState<string | null>(null);
   const [serial] = useState(() => Date.now());
   const [feeToken, setFeeToken] = useState<string | null>(null);
-  const item = PRINTS.find((p) => p.id === id);
+  const print = PRINTS.find((p) => p.id === id);
+  const item = print ?? ART.find((p) => p.id === id);
+  const site = print ? SHOP : siteById("easel")!;
   if (!item)
     return (
       <FlowPage title="Review purchase">
@@ -38,30 +41,30 @@ function Buy({ spend, id }: { spend: Portfolio; id: string | null }) {
   const buy = () =>
     confirm({
       label: `Buying ${item.name}`,
-      effects: [...pay.effects, { t: "collectible", item: { id: `${item.id}-${serial}`, name: item.name, from: SHOP.name } }],
+      effects: [...pay.effects, { t: "collectible", item: { id: `${item.id}-${serial}`, name: item.name, from: site.name } }],
       tx: {
         kind: "collect",
         title: `Bought ${item.name}`,
-        detail: SHOP.name,
+        detail: site.name,
         amountUsd: item.usd,
         direction: "out",
         gave: { label: pay.leaves, usd: item.usd },
         got: { label: item.name },
         feeUsd: pay.feeUsd,
         networks: pay.networks,
-        siteId: SHOP.id,
-        who: SHOP.name,
+        siteId: site.id,
+        who: site.name,
         why: `${pay.why} The site can't take anything else.`,
         retry: `/checkout?item=${item.id}`,
         next: { label: "See it on Home", href: "/home" },
       },
     });
   return (
-    <FlowPage title="Review purchase" subtitle={SHOP.host} footer={<MainButton networks={pay.networks} onClick={buy}>Pay {formatUsd(item.usd)}</MainButton>}>
+    <FlowPage title="Review purchase" subtitle={site.host} footer={<MainButton networks={pay.networks} onClick={buy}>Pay {formatUsd(item.usd)}</MainButton>}>
       <ConditionBanner />
       <PayWith plan={pay} onChange={setPayWith} />
       <ReviewDetails
-        leaves={{ value: pay.leaves, note: `${SHOP.name} asks for ${formatUsd(item.usd)}` }}
+        leaves={{ value: pay.leaves, note: `${site.name} asks for ${formatUsd(item.usd)}` }}
         arrivesLabel="You get"
         arrives={{ value: item.name, note: "Shows under Collectibles on Home" }}
         feeUsd={pay.feeUsd}

@@ -19,6 +19,9 @@ Public: anyone with the address can open it. Open it on a laptop so Demo control
 7. Under **Navigation bar**, switch to **Proposed** to compare the bar: Activity replaces Social, and the + menu moves into search in the header. Link straight to it with `/home?nav=proposed`. Add `user=trader` or `condition=offline` to set those too.
 8. Turn on **Show before / after** to flip to the current-style Home, and tap the numbered callouts to walk through each problem.
 
+9. Under **Decide a prediction**, settle a market this person holds as won or lost to show both endings.
+10. Under **Device**, pick **Extension** to see the same wallet as a browser panel over a sample shop. Link to it with `?device=extension`.
+
 ## Run it
 
 Needs Node 20 or later.
@@ -65,6 +68,13 @@ npm run lint
 | `/onboarding/trade` | First-run flow: trade |
 | `/onboarding/predict` | First-run flow: predict |
 | `/checkout?item=` | A purchase asked for by the sample site in the Extension view |
+| `/position?id=` | One perp: result, distance to liquidation, add margin, reduce, close, stop loss. `&do=margin`, `reduce`, `close` or `stop` opens that sheet. With no id: the perps account |
+| `/market?id=` | A prediction market: chance over time, how it is decided, buy, sell early |
+| `/trader?id=` | A trader: past trades, return next to worst drop, what they trade, copy |
+| `/copy?trade=` | A ready-made review of a copied trade, at this person's own size |
+| `/share` | Share your trades: exactly what is public |
+| `/site?id=` | The in-app browser on a sample site. `?url=` opens any typed address |
+| `/lend?token=`, `/stake`, `/vote?token=op` | Put a token to work or vote with it. `&out=1` takes it back |
 | `/receipt?id=` | One transaction. While it is in flight: speed up or cancel. Once done: the receipt |
 | `/history` | Activity: pending first, then every transaction by day, with filters and search. Each row opens its receipt. `?view=sites` opens Sites, `?q=eth` fills in the search |
 | `/components` | Review page: every component in every state (full width, no phone frame) |
@@ -94,6 +104,8 @@ npm run lint
 - `src/components/home/TokenList.tsx`: Home token rows, with tokens under $1 and unverified tokens folded into "Small balances".
 - `src/lib/market.ts`: sample prices, chart series, market facts, receive addresses and buy quotes for every token, held or not.
 - `src/components/extension/`: the sample site behind the wallet, the connected-site bar and its checkout. `src/components/shell/PhoneFrame.tsx` picks phone, panel or full screen.
+- `src/lib/perps.ts`, `src/components/perps/`: perp math, the ticket, the first-time check and the position page. `src/lib/resolve.ts` settles a prediction from Demo controls.
+- `src/components/follow/`, `src/components/earn/`, `src/components/sites/SiteScreen.tsx`: traders and copying, lend, stake and vote, and the in-app browser.
 - `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, move the rest) and its fee. `src/lib/swapRoute.ts` does the same for swaps, with price impact.
 - `src/lib/recipients.ts`: checks who a send is going to, including look-alike addresses.
 - `src/data/accounts.ts`: accounts, contacts and the Money account for each user.
