@@ -32,6 +32,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  LayersIcon,
   ReceiveIcon,
   SavingsIcon,
   StarIcon,
@@ -301,14 +302,13 @@ function NewHome({ data, balance }: HomeProps) {
   );
 }
 
-/** A shortcut tap: count it, then open its screen if this prototype has one. */
+/** A shortcut tap: count it, then open its screen. */
 function useRunAction() {
   const router = useRouter();
   const recordUse = useAppStore((s) => s.recordUse);
   return (id: ActionId) => {
     recordUse(id);
-    const href = actionById(id).href;
-    if (href) router.push(href);
+    router.push(actionById(id).href);
   };
 }
 
@@ -362,6 +362,9 @@ function HolderHome({ data, balance }: HomeProps) {
           <TokenList tokens={data.tokens} privacy={privacy} />
         </section>
       )}
+
+      <Collectibles data={data} />
+      <Watchlist data={data} />
 
       {/* Just finished onboarding: confirm setup is complete, once, in one line. */}
       {data.checklist?.every((c) => c.done) && data.transactions.length <= 1 && (
@@ -469,30 +472,8 @@ function TraderHome({ data, balance }: HomeProps) {
         <TokenList tokens={data.tokens} privacy={privacy} />
       </section>
 
-      {data.watchlist.length > 0 && (
-        <section aria-labelledby="watch-h">
-          <div className="flex min-h-[44px] items-center gap-2">
-            <StarIcon size={16} className="fill-warning text-warning" />
-            <h2 id="watch-h" className="font-display text-lg font-semibold">
-              Watchlist
-            </h2>
-          </div>
-          <ul className="divide-y divide-border rounded-card border border-border bg-surface px-4">
-            {data.watchlist.map((w) => (
-              <li key={w.ticker} className="flex min-h-[52px] items-center justify-between">
-                <span className="font-medium">{w.ticker}</span>
-                <span className="text-right">
-                  <span className="block font-display">{formatPrice(w.priceUsd)}</span>
-                  <span className={`block text-xs ${pnlColor(w.changePct)}`}>
-                    {w.changePct > 0 ? "+" : ""}
-                    {w.changePct.toFixed(2)}% today
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Collectibles data={data} />
+      <Watchlist data={data} />
 
       <HomeSuggestion data={data} />
 
@@ -504,6 +485,58 @@ function TraderHome({ data, balance }: HomeProps) {
         onClose={() => setMarginFor(null)}
       />
     </>
+  );
+}
+
+function Watchlist({ data }: { data: Portfolio }) {
+  if (data.watchlist.length === 0) return null;
+  return (
+    <section aria-labelledby="watch-h">
+      <div className="flex min-h-[44px] items-center gap-2">
+        <StarIcon size={16} className="fill-warning text-warning" />
+        <h2 id="watch-h" className="font-display text-lg font-semibold">
+          Watchlist
+        </h2>
+      </div>
+      <ul className="divide-y divide-border rounded-card border border-border bg-surface px-4">
+        {data.watchlist.map((w) => (
+          <li key={w.ticker}>
+            <Link href={`/token/${w.ticker.toLowerCase()}`} className="flex min-h-[52px] items-center justify-between rounded-card focus-visible:outline-2 focus-visible:outline-accent">
+            <span className="font-medium">{w.ticker}</span>
+            <span className="text-right">
+              <span className="block font-display">{formatPrice(w.priceUsd)}</span>
+              <span className={`block text-xs ${pnlColor(w.changePct)}`}>
+                {w.changePct > 0 ? "+" : ""}
+                {w.changePct.toFixed(2)}% today
+              </span>
+            </span>
+          </Link></li>
+        ))}
+      </ul>
+    </section>
+    );
+}
+
+/** Only when there are some. */
+function Collectibles({ data }: { data: Portfolio }) {
+  if (data.collectibles.length === 0) return null;
+  return (
+    <section aria-labelledby="nft-h">
+      <SectionHeader id="nft-h" title="Collectibles" />
+      <ul className="divide-y divide-border rounded-card border border-border bg-surface px-4">
+        {data.collectibles.map((c) => (
+          <li key={c.id} className="flex min-h-[64px] items-center gap-3 py-2">
+            <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent/40 to-gain/30">
+              <LayersIcon size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{c.name}</span>
+              <span className={`block text-sm ${c.unverified ? "text-warning" : "text-muted"}`}>{c.unverified ? "Unverified, likely a scam" : c.from}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

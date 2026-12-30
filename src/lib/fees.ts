@@ -96,3 +96,11 @@ export function floorQty(qty: number, priceUsd: number) {
   const f = 10 ** (qty > 0 && qty < 10 ** -d ? 8 : d);
   return Math.floor(qty * f + 1e-6) / f;
 }
+
+/** The most of a token that can be moved on a network once its fee is set aside. Exact, not rounded. */
+export function mostMovable(tokens: Token[], t: Token, network: string, usd: number, chosen?: string | null) {
+  return maxAfterFee(t, planFee(tokens, network, usd, { symbol: t.symbol, qty: qtyOf(t) }, chosen === t.symbol ? chosen : null));
+}
+
+/** What to type into an amount box for this quantity. */
+export const amountText = (qty: number, priceUsd: number) => String(floorQty(qty, priceUsd)).replace(/e-\d+$/, "");

@@ -43,7 +43,7 @@ const swap = (symbol: string): Idea => ({
   title: "Swap it",
   body: symbol === "eth" ? "For digital dollars or another token" : "For ETH, digital dollars or another token",
   know: "The price can move before it completes",
-  href: `/token/${symbol}`,
+  href: `/swap?from=${symbol}`,
 });
 const send = (symbol: string): Idea => ({
   id: "send",
@@ -51,7 +51,7 @@ const send = (symbol: string): Idea => ({
   title: "Send it",
   body: "To a friend, or another wallet of yours",
   know: "Sends can't be undone",
-  href: `/token/${symbol}`,
+  href: `/send?token=${symbol}`,
 });
 const lend = (symbol: string): Idea => ({
   id: "lend",
@@ -59,22 +59,22 @@ const lend = (symbol: string): Idea => ({
   title: "Lend it",
   body: "Earn a rate that changes daily",
   know: "You could lose it if the lending site fails",
-  href: `/explore?room=visit&job=earn&with=${symbol}`,
+  href: `/lend?token=${symbol}`,
 });
 
 const IDEAS: Record<string, Idea[]> = {
   eth: [
     swap("eth"),
     send("eth"),
-    { id: "stake", kind: "earn", title: "Stake it", body: "Earn about 3% a year in ETH", know: "Getting it back can take a few days", href: "/token/eth" },
+    { id: "stake", kind: "earn", title: "Stake it", body: "Earn about 3% a year in ETH", know: "Getting it back can take a few days", href: "/stake" },
   ],
   op: [
     swap("op"),
     lend("op"),
-    { id: "vote", kind: "vote", title: "Vote with it", body: "Have a say in how Optimism is run", know: "Your OP stays in your wallet", href: "/explore?room=visit&job=vote&with=op" },
+    { id: "vote", kind: "vote", title: "Vote with it", body: "Have a say in how Optimism is run", know: "Your OP stays in your wallet", href: "/vote?token=op" },
   ],
   usdc: [
-    { id: "earn", kind: "earn", title: "Earn on it", body: "Move it to your Money account", know: "The rate can change at any time", href: "/money" },
+    { id: "earn", kind: "earn", title: "Earn on it", body: "Move it to your Money account", know: "The rate can change at any time", href: "/money/add?token=usdc" },
     { id: "predict", kind: "predict", title: "Predict with it", body: "Buy shares in a real-world outcome", know: "You can lose what you put in", href: "/explore?room=predict" },
     send("usdc"),
   ],

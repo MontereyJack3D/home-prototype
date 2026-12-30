@@ -26,7 +26,7 @@ export type SwapRoute = {
 
 export const IMPACT_WARN = 3;
 
-export function quoteSwap(from: Token, fromM: MarketInfo, toM: MarketInfo, qty: number, toNetwork: string, fromNetwork?: string): SwapRoute {
+export function quoteSwap(from: Token, fromM: MarketInfo, toM: MarketInfo, qty: number, toNetwork: string, fromNetwork?: string, drift = 0): SwapRoute {
   const fromUsd = qty * fromM.priceUsd;
   const parts = takeFrom(from, qty, fromNetwork ?? toNetwork);
   const crosses = parts.map((p) => p.network).filter((n) => n !== toNetwork);
@@ -37,7 +37,7 @@ export function quoteSwap(from: Token, fromM: MarketInfo, toM: MarketInfo, qty: 
   const thin = Math.min(fromM.volume24hUsd, toM.volume24hUsd);
   const impactPct = same ? 0 : Math.min(60, (fromUsd / thin) * 2000);
   const routeFeeUsd = same ? 0 : Math.round(fromUsd * BUY_ROUTE_COST * 100) / 100;
-  const getUsd = Math.max(0, fromUsd * (1 - impactPct / 100) - routeFeeUsd);
+  const getUsd = Math.max(0, fromUsd * (1 - impactPct / 100) * (1 + (same ? 0 : drift)) - routeFeeUsd);
   return {
     fromUsd,
     getQty: getUsd / toM.priceUsd,

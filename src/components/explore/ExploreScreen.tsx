@@ -150,7 +150,7 @@ function Room({ room, data, onDone }: { room: RoomId; data: Portfolio; onDone: (
   const open = params.get("open");
   switch (room) {
     case "trade":
-      return <TradeRoom data={data} startKind={TRADE_KINDS.find((k) => k.id === params.get("kind"))?.id ?? "all"} onDone={onDone} />;
+      return <TradeRoom data={data} openPerp={open} startKind={TRADE_KINDS.find((k) => k.id === params.get("kind"))?.id ?? "all"} onDone={onDone} />;
     case "predict":
       return <PredictRoom data={data} openId={open} />;
     case "follow":

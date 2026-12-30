@@ -138,6 +138,8 @@ export type Transaction = {
   /** The one-line explanation of what the app did and why. */
   why?: string;
   networks?: string[];
+  /** When it lands, for anything slower than a minute, e.g. "Tomorrow, by 5 PM". */
+  arrives?: string;
   /** Person or address on the other side. */
   who?: string;
   siteId?: string;

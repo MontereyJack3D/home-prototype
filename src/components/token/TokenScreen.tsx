@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Token, Transaction, UserState } from "@/data/mock";
 import { usePortfolio, type Portfolio } from "@/lib/balanceService";
-import { useAppStore } from "@/lib/store";
+import { useAppStore, usePersona } from "@/lib/store";
 import { formatPrice, formatUsd, pnlColor } from "@/lib/format";
 import {
   compactNumber,
@@ -17,15 +17,13 @@ import {
   type Range,
 } from "@/lib/market";
 import { maxSendable, networkAmounts, totalQty, unitPrice } from "@/lib/sendRoute";
-import { atFrom, dayLabel } from "@/lib/timeline";
+import { dayLabel } from "@/lib/timeline";
 import { shares } from "@/components/AllocationBar";
 import { HIDDEN } from "@/components/BalanceBlock";
-import { BottomSheet } from "@/components/BottomSheet";
 import { TokenAvatar } from "@/components/TokenRow";
 import { BackHeader } from "@/components/ui/BackHeader";
 import { Skeleton, SkeletonRow } from "@/components/ui/Skeleton";
 import { PriceChart } from "@/components/token/PriceChart";
-import { SendFlow } from "@/components/token/SendFlow";
 import {
   GlobeIcon,
   MoreIcon,
@@ -65,6 +63,25 @@ export function pickTiles(state: UserState, held: boolean, funded: boolean, m: M
   return held ? ["swap", "send", "receive", "more"] : ["swap", "receive", "more"];
 }
 
+/** Where each tile goes, with this token already filled in. */
+function tileHref(id: TileId, m: MarketInfo, held: boolean): string {
+  switch (id) {
+    case "long":
+    case "short":
+      return `/explore?room=trade&kind=perps&open=${m.symbol}&side=${id}`;
+    case "swap":
+      return held ? `/swap?from=${m.symbol}` : `/swap?to=${m.symbol}`;
+    case "send":
+      return `/send?token=${m.symbol}`;
+    case "receive":
+      return `/receive?token=${m.symbol}`;
+    case "money":
+      return `/money/add?token=${m.symbol}`;
+    case "more":
+      return "/actions";
+  }
+}
+
 /** Tokens without a per-network breakdown are on their default network. */
 function withNetworks(t: Token, m: MarketInfo): Token {
   if (t.networks?.length) return t;
@@ -84,9 +101,8 @@ export function TokenScreen({ symbol }: { symbol: string }) {
   const privacy = useAppStore((s) => s.privacyMode);
   const [range, setRange] = useState<Range>("1D");
   const [scrub, setScrub] = useState<{ price: number; label: string } | null>(null);
-  const [watching, setWatching] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const watching = usePersona((p) => p.watch.includes(symbol));
+  const patch = useAppStore((s) => s.patch);
 
   if (!m) {
     return (
@@ -98,7 +114,8 @@ export function TokenScreen({ symbol }: { symbol: string }) {
   }
 
   const token = data?.tokens.find((t) => t.symbol === symbol);
-  const held = !!token;
+  // Digital dollars live in the Money account, which has its own actions.
+  const held = !!token && !token.inMoney;
   const money = (n: number) => (privacy ? HIDDEN : formatUsd(n));
   const pct = m.changePct[range];
   const changeUsd = m.priceUsd - m.priceUsd / (1 + pct / 100);
@@ -106,14 +123,7 @@ export function TokenScreen({ symbol }: { symbol: string }) {
 
   const tiles = data ? pickTiles(data.userState, held, data.totals.totalUsd > 0, m) : [];
 
-  const run = (id: TileId) => {
-    setNotice(null);
-    if (id === "send" && token) return setSending(true);
-    if (id === "receive") return router.push(`/receive?token=${m.symbol}`);
-    if (id === "more") return router.push("/actions", { scroll: false });
-    const what = { long: "Opening a long", short: "Opening a short", swap: "Swap", money: "Moving to Money" }[id as "long"];
-    setNotice(`${what} is not part of this prototype. Buy, Send and Receive are.`);
-  };
+  const run = (id: TileId) => router.push(tileHref(id, m, held), id === "more" ? { scroll: false } : undefined);
 
   return (
     <div className="flex min-h-full flex-col">
@@ -127,7 +137,7 @@ export function TokenScreen({ symbol }: { symbol: string }) {
         right={
           <button
             type="button"
-            onClick={() => setWatching((w) => !w)}
+            onClick={() => patch((p) => ({ watch: watching ? p.watch.filter((x) => x !== symbol) : [...p.watch, symbol] }))}
             aria-pressed={watching}
             aria-label={watching ? `Remove ${m.ticker} from watchlist` : `Add ${m.ticker} to watchlist`}
             className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-secondary hover:bg-raised hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
@@ -183,9 +193,6 @@ export function TokenScreen({ symbol }: { symbol: string }) {
                 );
               })}
             </nav>
-            <p aria-live="polite" className={notice ? "mt-2 text-sm text-muted" : "sr-only"}>
-              {notice}
-            </p>
           </div>
         )}
 
@@ -223,13 +230,8 @@ export function TokenScreen({ symbol }: { symbol: string }) {
         </section>
       </main>
 
-      <Footer m={m} token={token} loading={loading} money={money} onSell={() => setNotice("Selling to cash is not part of this prototype. Buy, Send and Receive are.")} />
+      <Footer m={m} token={held ? token : undefined} loading={loading} money={money} />
 
-      {token && (
-        <BottomSheet open={sending} onClose={() => setSending(false)} title={`Send ${m.ticker}`} inPhoneFrame>
-          <SendFlow token={withNetworks(token, m)} onClose={() => setSending(false)} />
-        </BottomSheet>
-      )}
     </div>
   );
 }
@@ -311,9 +313,9 @@ function YourBalance({
 // ---------- Activity ----------
 
 function Activity({ data, m, privacy }: { data: Portfolio; m: MarketInfo; privacy: boolean }) {
-  const txs = data.transactions.filter((t) => mentions(t, m.ticker)).slice(0, 4);
+  const txs = data.transactions.filter((t) => t.symbol === m.symbol || mentions(t, m.ticker)).slice(0, 4);
   if (txs.length === 0) return null;
-  const now = data.loadedAt;
+  const now = Math.max(data.loadedAt, txs[0].at);
   return (
     <section aria-labelledby="act-h">
       <div className="flex min-h-[44px] items-center justify-between">
@@ -328,16 +330,18 @@ function Activity({ data, m, privacy }: { data: Portfolio; m: MarketInfo; privac
         {txs.map((t) => {
           const sign = t.direction === "in" ? "+" : t.direction === "out" ? "-" : "";
           return (
-            <li key={t.id} className="flex min-h-[56px] items-center gap-3 py-2">
+            <li key={t.id}>
+              <Link href={`/receipt?id=${encodeURIComponent(t.id)}`} className="flex min-h-[56px] items-center gap-3 rounded-card py-2 focus-visible:outline-2 focus-visible:outline-accent">
               <span className="min-w-0 flex-1">
-                <span className={`block truncate font-medium ${t.failed ? "text-muted line-through" : ""}`}>{t.title}</span>
+                <span className={`block truncate font-medium ${t.failed || t.canceled ? "text-muted line-through" : ""}`}>{t.title}</span>
                 <span className="block text-sm text-muted">
-                  {dayLabel(atFrom(now, t.minsAgo), now)} · {t.detail}
+                  {dayLabel(t.at, now)} · {t.detail}
                 </span>
               </span>
               <span className={`font-display ${t.direction === "in" ? "text-gain" : ""}`}>
                 {privacy ? HIDDEN : `${sign}${formatUsd(t.amountUsd)}`}
               </span>
+              </Link>
             </li>
           );
         })}
@@ -353,13 +357,11 @@ function Footer({
   token,
   loading,
   money,
-  onSell,
 }: {
   m: MarketInfo;
   token?: Token;
   loading: boolean;
   money: (n: number) => string;
-  onSell: () => void;
 }) {
   const buy = (
     <Link
@@ -380,13 +382,12 @@ function Footer({
             <span className="font-display font-semibold">{money(token.valueUsd)}</span>
           </p>
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onSell}
+            <Link
+              href={`/sell?token=${m.symbol}`}
               className="flex min-h-[48px] flex-1 items-center justify-center rounded-pill border border-border px-4 font-semibold hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
             >
               Sell
-            </button>
+            </Link>
             {buy}
           </div>
         </>

@@ -17,9 +17,9 @@ const rowCls =
   "flex min-h-[64px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent";
 
 /** Everything with a price. Tokens, RWAs and perps share one list, so there is one place to look. */
-export function TradeRoom({ data, startKind, onDone }: { data: Portfolio; startKind: TradeKind; onDone: (msg: string) => void }) {
+export function TradeRoom({ data, startKind, openPerp, onDone }: { data: Portfolio; startKind: TradeKind; openPerp?: string | null; onDone: (msg: string) => void }) {
   const [kind, setKind] = useState<TradeKind>(startKind);
-  const [perp, setPerp] = useState<MarketInfo | null>(null);
+  const [perp, setPerp] = useState<MarketInfo | null>(openPerp && PERP_SYMBOLS.includes(openPerp) ? marketBySymbol(openPerp)! : null);
   const privacy = useAppStore((s) => s.privacyMode);
   const heldUsd = new Map(data.tokens.filter((t) => !t.unverified).map((t) => [t.symbol, t.valueUsd]));
   const crypto = MARKET.filter((m) => !m.stable);

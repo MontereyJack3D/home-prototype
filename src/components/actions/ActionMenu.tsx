@@ -7,7 +7,7 @@ import { ACTIONS, ACTION_GROUPS, actionById, type Action, type ActionId } from "
 import { useAppStore } from "@/lib/store";
 
 export type ActionMenuProps = {
-  /** In the + sheet, tapping an action closes the sheet. On the full page it goes Home. */
+  /** In the + sheet, an action replaces the sheet, so Back returns to where you were. */
   inSheet?: boolean;
 };
 
@@ -46,11 +46,8 @@ export function ActionMenu({ inSheet = false }: ActionMenuProps) {
   const run = (id: ActionId) => {
     recordUse(id);
     const href = actionById(id).href;
-    // Buy and Receive have screens. The rest are not part of this prototype: leave the menu like a real tap would.
-    if (href && inSheet) router.replace(href);
-    else if (href) router.push(href);
-    else if (inSheet) router.back();
-    else router.push("/home");
+    if (inSheet) router.replace(href);
+    else router.push(href);
   };
 
   return (

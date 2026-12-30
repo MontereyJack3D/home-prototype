@@ -48,8 +48,14 @@ npm run lint
 | `/home` | The redesigned Home. Layout changes with the user state (New, Holder, Trader). Pull down to refresh, tap the balance to hide amounts |
 | `/explore` | Things you could own or use. Rooms: `?room=trade`, `predict`, `follow` or `visit`. `?with=op` starts from a token you hold |
 | `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
-| `/token/[symbol]` | Token page: chart, context-sensitive actions, balance by network, activity, market facts, Buy in a sticky footer. Send opens the mocked cross-network Send flow in a sheet |
+| `/token/[symbol]` | Token page: chart, context-sensitive actions, balance by network, activity, market facts, Buy in a sticky footer. Every tile opens its flow with the token filled in |
 | `/buy` | Buy: pick a token, then amount and payment method. `/buy?token=eth` skips the picker |
+| `/swap` | Swap, including between networks. `?from=op&to=eth` fills it in, `?mode=bridge` moves one token to another network |
+| `/send` | Send: pick a token, then amount and recipient. `?token=usdc&to=sam&amount=5` fills it in. Warns about first-time and look-alike addresses |
+| `/sell` | Sell a token for cash, to a bank or card. `?token=eth` |
+| `/batch-sell` | Combine tokens under $1 into one. Unverified tokens are left out |
+| `/import` | Add a token or NFT by address, with a warning when it is not on a verified list |
+| `/scan` | Camera-style screen with three sample codes: an address, a payment request and a site |
 | `/receive` | Receive: one address and QR code for every network that shares it, with others below. `/receive?token=eth` covers only that token's networks |
 | `/onboarding/save` | First-run flow: save |
 | `/onboarding/trade` | First-run flow: trade |
@@ -81,5 +87,7 @@ npm run lint
 - `src/lib/suggestions.ts`: rule-based suggestion ranker. Each rule has states, a trigger over mock data, copy, CTA, type (safety or growth) and a metric. Safety alerts show under the balance and the top growth suggestion shows after the token list; Demo controls > Suggestions lists every rule and can force one.
 - `src/components/home/TokenList.tsx`: Home token rows, with tokens under $1 and unverified tokens folded into "Small balances".
 - `src/lib/market.ts`: sample prices, chart series, market facts, receive addresses and buy quotes for every token, held or not.
-- `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, bridge the rest) and the one all-in, worst-case fee.
+- `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, move the rest) and its fee. `src/lib/swapRoute.ts` does the same for swaps, with price impact.
+- `src/lib/recipients.ts`: checks who a send is going to, including look-alike addresses.
+- `src/data/accounts.ts`: accounts, contacts and the Money account for each user.
 - `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.

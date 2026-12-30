@@ -1,4 +1,5 @@
 import type { NetworkHolding, Token } from "@/data/mock";
+import { BRIDGE_FEE_USD, networkById } from "@/lib/networks";
 
 /**
  * Mock routing for a cross-network send. The wallet picks the route; the user
@@ -7,11 +8,6 @@ import type { NetworkHolding, Token } from "@/data/mock";
  * Rule: use what is already on the destination network first, then bridge the
  * rest from the other networks, largest first.
  */
-
-// Worst-case fees, in USD. Shown to the user as one all-in number.
-const SEND_FEE_USD = 0.04; // final send on the destination network
-const BRIDGE_FEE_USD = 0.12; // per bridge step, includes the source network fee
-const PRICE_BUFFER = 0.05; // 5% headroom for price moves while it runs
 
 export type RouteStep =
   | { kind: "use"; network: string; amount: number }
@@ -23,16 +19,15 @@ export type SendQuote = {
   toNetwork: string;
   steps: RouteStep[];
   bridges: number;
-  /** One all-in, worst-case fee in USD. */
+  /** Network that charges the fee: where the tokens leave from. */
+  feeNetwork: string;
+  /** One all-in fee in USD: the send plus any moves between networks. */
   feeUsd: number;
-  feeToken: number;
-  /** Token amount plus worst-case fee does not exceed the balance. */
-  affordable: boolean;
 };
 
 /** Token amount held on each network, as numbers. */
 export const networkAmounts = (t: Token): (NetworkHolding & { qty: number })[] =>
-  (t.networks ?? []).map((n) => ({ ...n, qty: parseFloat(n.amount) }));
+  (t.networks ?? []).map((n) => ({ ...n, qty: n.qty ?? parseFloat(n.amount) }));
 
 export function totalQty(t: Token): number {
   return networkAmounts(t).reduce((a, n) => a + n.qty, 0);
@@ -54,7 +49,6 @@ export function formatQty(n: number, t: Token): string {
 
 export function quoteSend(t: Token, amount: number, toNetwork: string): SendQuote {
   const holdings = networkAmounts(t);
-  const price = unitPrice(t);
   const eps = 1e-9;
   const steps: RouteStep[] = [];
   let left = amount;
@@ -75,28 +69,17 @@ export function quoteSend(t: Token, amount: number, toNetwork: string): SendQuot
   steps.push({ kind: "send", network: toNetwork, amount });
 
   const bridges = steps.filter((s) => s.kind === "bridge").length;
-  const feeUsd = round2((SEND_FEE_USD + bridges * BRIDGE_FEE_USD) * (1 + PRICE_BUFFER));
-  const feeToken = price > 0 ? feeUsd / price : 0;
-  const total = totalQty(t);
-
-  return {
-    amount,
-    toNetwork,
-    steps,
-    bridges,
-    feeUsd,
-    feeToken,
-    affordable: amount > 0 && amount + feeToken <= total + eps,
-  };
+  const first = steps[0];
+  const feeNetwork = first.kind === "bridge" ? first.from : first.network;
+  const feeUsd = Math.round((networkById(toNetwork).feeUsd + bridges * BRIDGE_FEE_USD) * 100) / 100;
+  return { amount, toNetwork, steps, bridges, feeNetwork, feeUsd };
 }
 
-/** Largest amount you can send to a network after the worst-case fee. */
+/** Largest amount you can send to a network if the token pays its own fee. */
 export function maxSendable(t: Token, toNetwork: string): number {
   const total = totalQty(t);
-  const q = quoteSend(t, total, toNetwork);
-  const d = decimalsFor(t);
-  const f = 10 ** d;
-  return Math.max(0, Math.floor((total - q.feeToken) * f) / f);
+  const price = unitPrice(t);
+  const fee = price > 0 ? quoteSend(t, total, toNetwork).feeUsd / price : 0;
+  const f = 10 ** decimalsFor(t);
+  return Math.max(0, Math.floor((total - fee) * f) / f);
 }
-
-const round2 = (n: number) => Math.ceil(n * 100) / 100;

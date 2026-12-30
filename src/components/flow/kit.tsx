@@ -57,6 +57,20 @@ export function Gate({ what, children }: { what: string; children: (data: Portfo
   );
 }
 
+/** For flows that draw their own page: the page with a skeleton or an error until balances are ready. */
+export function FlowGate({ title, what, children }: { title: string; what: string; children: (spend: Portfolio, data: Portfolio) => ReactNode }) {
+  const blocked = useAppStore((s) => s.condition === "error" || s.condition === "loading");
+  const { data } = usePortfolio();
+  const spend = useSpendable();
+  if (blocked || !data || !spend)
+    return (
+      <FlowPage title={title}>
+        <Gate what={what}>{() => null}</Gate>
+      </FlowPage>
+    );
+  return <>{children(spend, data)}</>;
+}
+
 /** A page in a flow: back button, content, and room for a sticky button. */
 export function FlowPage({ title, subtitle, onBack, footer, children }: { title: string; subtitle?: string; onBack?: () => void; footer?: ReactNode; children: ReactNode }) {
   return (
@@ -399,6 +413,15 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
         </Link>
       )}
     </section>
+  );
+}
+
+/** No tokens in this account. If there are digital dollars in Money, start from those instead. */
+export function NothingYet({ spend, title, body }: { spend: Portfolio; title: string; body: string }) {
+  return spend.money.balanceUsd > 0 ? (
+    <EmptyState title={title} body="Your digital dollars are in your Money account. Move some to your wallet to use them here." action={{ label: "Move out of Money", href: "/money/out" }} />
+  ) : (
+    <EmptyState title={title} body={body} action={{ label: "Add funds", href: "/buy" }} />
   );
 }
 

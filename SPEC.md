@@ -26,14 +26,14 @@ A clickable mobile prototype for a Staff PM interview. It shows a redesigned cry
 - Not on Home: perps or prediction market cards, top traders, default watchlist, NFTs grid, promo banners, Earn pitches other than one suggestion.
 
 ## + menu (bottom sheet, searchable)
-- Move money: Buy (card, bank or Apple Pay), Sell (cash out to bank or card, any token, any network), Send, Receive, Bridge.
+- Move tokens: Buy (card, bank or Apple Pay), Sell (cash out to bank or card, any token, any network), Send, Receive, Bridge.
 - Trade: Swap, Perps, Predictions, Copy a trader.
 - Earn: Add to Money account.
 - Tools: Scan QR, Batch sell, Import token or NFT.
 Each row shows "Shortcut" if it is in the row, else "Pin".
 
 ## Token page
-Opens from any token row. Price with change for the chosen range, a chart (1H, 1D, 1W, 1M, 1Y, drag to read a price), action tiles picked for the person and token (Trader on a perps market: Long, Short, Swap, Send; stablecoins: Send, Earn, Swap, Receive; everyone else: Swap, Send, Receive, More; unfunded: Receive, More), then Your balance with the by-network split and the "Spendable anywhere" box, recent activity for that token, and market facts. A sticky footer always has Buy as the main button, with Sell beside it and "Your position" above when the token is held. Send opens the cross-network send flow in a sheet.
+Opens from any token row. Price with change for the chosen range, a chart (1H, 1D, 1W, 1M, 1Y, drag to read a price), action tiles picked for the person and token (Trader on a perps market: Long, Short, Swap, Send; stablecoins: Send, Earn, Swap, Receive; everyone else: Swap, Send, Receive, More; unfunded: Receive, More), then Your balance with the by-network split and the "Spendable anywhere" box, recent activity for that token, and market facts. A sticky footer always has Buy as the main button, with Sell beside it and "Your position" above when the token is held. Every tile opens its flow with this token filled in.
 
 ## Explore
 Things I could own or use. Things I already own stay on Home.
@@ -59,6 +59,13 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - Several things can be in flight. Home shows the newest, with a count for the rest. Tapping it opens it: speed up or cancel.
 - The receipt says in one line what the app handled and why.
 - A New user stays New: after a first purchase, Home switches to the holdings layout and growth suggestions wait.
+
+## Swap, Send, Sell and small balances
+- Swap opens on the largest token this person can use, never one they do not hold. Bridging is part of Swap: the route handles it and the review says so in one line. It warns before a swap that moves the price by 3% or more.
+- Send checks the recipient. A first-time address gets a caution. An address whose start and end match a known one, but not its middle, stops the send until the person checks it.
+- Fees: each network charges in its own token. If someone has none, the fee comes from the token they are moving, already selected, with a Change link. The main button is never dead: it says what is wrong and offers the fix.
+- Batch sell lists tokens under $1 with the total and the fee, and warns when fees take 5% or more. Unverified tokens are never included.
+- Digital dollars always live in the Money account, whichever way they were bought.
 
 ## Suggestion slots
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.

@@ -99,6 +99,7 @@ function InFlight({ tx }: { tx: PendingTx }) {
       <dl className="divide-y divide-border rounded-card border border-border bg-surface px-4 text-sm">
         <Sides tx={tx.tx} hide={false} live />
         <ReviewRow label="Total fee" value={feeText(tx.tx)} />
+        {tx.tx.arrives && <ReviewRow label="Arrives" value={tx.tx.arrives} />}
       </dl>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={offline || tx.fast} onClick={() => setAsking("speed")} className={secondaryCls}>
@@ -170,6 +171,7 @@ function Sides({ tx, hide, live }: { tx: TxDetails; hide: boolean; live?: boolea
 
 function sampleId(id: string) {
   let h = 2166136261;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   let out = "0x";
   for (let i = 0; out.length < 42; i++) {
     h = Math.imul(h ^ id.charCodeAt(i % id.length) ^ i, 16777619);
@@ -235,6 +237,7 @@ function Receipt({ tx, now }: { tx: Transaction & { at: number }; now: number })
         <ReviewRow label={off ? "Fee charged" : "Total fee"} value={feeText(tx)} />
         {tx.who && <ReviewRow label={tx.direction === "in" ? "From" : "To"} value={tx.who.startsWith("0x") && tx.who.length > 20 ? shortAddress(tx.who) : tx.who} />}
         {!!tx.networks?.length && <ReviewRow label={tx.networks.length > 1 ? "Networks" : "Network"} value={tx.networks.join(", ")} />}
+        {tx.arrives && !off && <ReviewRow label="Arrives" value={tx.arrives} />}
         <ReviewRow label="When" value={`${dayLabel(tx.at, now)}, ${timeOf(tx.at)}`} />
         <div className="flex items-center justify-between gap-4 py-1">
           <dt className="text-muted">Sample ID</dt>

@@ -1,328 +1,405 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { LOOKALIKE_ADDRESS } from "@/data/accounts";
 import type { Token } from "@/data/mock";
-import { useAppStore } from "@/lib/store";
-import { leave, takeFrom } from "@/lib/fees";
+import type { Portfolio } from "@/lib/balanceService";
+import { amountText, mostMovable, planFee, qtyOf, spendEffects, type FeePlan } from "@/lib/fees";
 import { formatUsd } from "@/lib/format";
+import type { Effect } from "@/lib/ledger";
+import { formatAmount, formatTokenQty, marketBySymbol, shortAddress, type MarketInfo } from "@/lib/market";
+import { networkById } from "@/lib/networks";
+import { checkRecipient, knownPeople, type Known, type Recipient } from "@/lib/recipients";
+import { quoteSend, type RouteStep, type SendQuote } from "@/lib/sendRoute";
+import { useAppStore, usePersona } from "@/lib/store";
+import { ConditionBanner } from "@/components/ConditionNotice";
+import { AlertTriangleIcon, BridgeIcon, CheckIcon, ChevronRightIcon, CopyIcon, QrIcon, UsersIcon, WalletIcon } from "@/components/icons";
 import {
-  formatQty,
-  maxSendable,
-  networkAmounts,
-  quoteSend,
-  totalQty,
-  unitPrice,
-  type RouteStep,
-} from "@/lib/sendRoute";
-import { ArrowLeftIcon, BridgeIcon, ChevronRightIcon } from "@/components/icons";
+  AmountBox,
+  FlowGate,
+  FlowPage,
+  Fresh,
+  heldItem,
+  MainButton,
+  NothingYet,
+  QuickShares,
+  RadioPills,
+  ReviewDetails,
+  TokenChooser,
+  useConfirm,
+  useMoney,
+  Warning,
+  type Problem,
+} from "@/components/flow/kit";
+import { ReviewRow, scrollPhoneToTop } from "@/components/onboarding/parts";
 
-/** Pending pill for a send resolves after this long. */
-export const SEND_RESOLVES_AFTER_MS = 4_000;
-
-const SAMPLE_RECIPIENT = "0x8f3c9b1e4d2a7c6f0e5b3a9d8c7e6f5a4b3ca21c";
-
-type Draft = { amount: string; recipient: string; toNetwork: string };
-
-const DEMO_AMOUNT: Record<string, string> = { eth: "0.002", usdc: "100" };
+const FRESH_SAMPLE = "0x4e19a7c25d08b3f6e1c94a7b2d50f8e3c6b91a02";
 
 /**
- * Mocked cross-network Send: amount and recipient, then review with the route.
- * Opened in a sheet from the token page. Confirming goes Home, where the
- * pending pill shows the send.
+ * Send. Picks a token first, largest first, then amount and recipient, then review.
+ * A link or a scanned code can fill in any of them: ?token=usdc&to=0x…&amount=5
  */
-export function SendFlow({ token, onClose }: { token: Token; onClose: () => void }) {
-  const [step, setStep] = useState<"send" | "review">("send");
-  const [draft, setDraft] = useState<Draft>(() => {
-    const nets = networkAmounts(token);
-    // Default to the network with the least on it, so the demo shows a bridge step.
-    const smallest = [...nets].sort((a, b) => a.qty - b.qty)[0];
-    return { amount: DEMO_AMOUNT[token.symbol] ?? "", recipient: "", toNetwork: smallest?.network ?? "" };
-  });
-
-  if (step === "review") return <Review token={token} draft={draft} onBack={() => setStep("send")} />;
-  return <SendForm token={token} draft={draft} onChange={setDraft} onBack={onClose} onNext={() => setStep("review")} />;
+export function SendFlow() {
+  const params = useSearchParams();
+  return (
+    <Fresh key={params.toString()}>
+      <FlowGate title="Send" what="your tokens">
+        {(spend) => <Start spend={spend} />}
+      </FlowGate>
+    </Fresh>
+  );
 }
 
-// ---------- Send: amount and recipient ----------
+function Start({ spend }: { spend: Portfolio }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const symbol = params.get("token");
+  const asked = symbol ? marketBySymbol(symbol) : undefined;
+  const token = spend.tokens.find((t) => t.symbol === symbol);
+  const carry = (s: string) => {
+    const p = new URLSearchParams(params);
+    p.set("token", s);
+    return `/send?${p}`;
+  };
 
-function StepHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  if (spend.tokens.length === 0)
+    return (
+      <FlowPage title="Send">
+        <ConditionBanner />
+        <NothingYet spend={spend} title="Nothing to send yet" body="Add some tokens first, or ask someone to send you some." />
+      </FlowPage>
+    );
+  if (token) return <SendToken token={token} spend={spend} />;
   return (
-    <div className="-ml-2 mb-3 flex items-center gap-1">
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Back"
-        className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-secondary hover:bg-raised hover:text-fg"
-      >
-        <ArrowLeftIcon size={20} />
-      </button>
-      <h3 className="font-display text-lg font-semibold">{title}</h3>
+    <FlowPage title="Send" subtitle="Pick what to send">
+      <ConditionBanner />
+      {asked && (
+        <Warning>
+          You don&apos;t have any {asked.ticker}. Pick something else to send, or{" "}
+          <button type="button" onClick={() => router.push(`/swap?to=${asked.symbol}`)} className="min-h-[44px] font-medium text-accent underline">
+            swap for {asked.ticker}
+          </button>{" "}
+          first.
+        </Warning>
+      )}
+      <TokenChooser owned={spend.tokens.map(heldItem)} onPick={(s) => router.push(carry(s))} />
+    </FlowPage>
+  );
+}
+
+// ---------- Amount and recipient ----------
+
+type Reviewing = { qty: number; quote: SendQuote; to: Extract<Recipient, { ok: true }>; network: string };
+
+function SendToken({ token, spend }: { token: Token; spend: Portfolio }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const money = useMoney();
+  const contacts = usePersona((p) => p.contacts);
+  const recents = usePersona((p) => p.recents);
+  const off = useAppStore((s) => s.settings.networksOff);
+  const m = marketBySymbol(token.symbol)!;
+  const known = knownPeople(contacts, recents, spend.accounts.filter((a) => !a.current));
+
+  const [text, setText] = useState(params.get("amount") ?? "");
+  const [maxed, setMaxed] = useState(false);
+  const [to, setTo] = useState(params.get("to") ?? "");
+  const [checked, setChecked] = useState(false);
+  const [toNet, setToNet] = useState<string | null>(null);
+  const [feeToken, setFeeToken] = useState<string | null>(null);
+  const [review, setReview] = useState<Reviewing | null>(null);
+
+  // Start on the network that already has the most, so nothing has to move.
+  const held = [...token.networks!].sort((a, b) => (b.qty ?? 0) - (a.qty ?? 0));
+  const nets = Array.from(new Set([...held.map((n) => n.network), ...m.networks.filter((n) => !off.includes(n))])).filter(
+    // Network S uses a different address format, so it is never offered for an address that can't exist there.
+    (n) => n !== "Network S" || m.networks.length === 1,
+  );
+  const network = toNet ?? nets[0];
+  const all = qtyOf(token);
+  const full = quoteSend(token, all, network);
+  const most = mostMovable(spend.tokens, token, full.feeNetwork, full.feeUsd, feeToken);
+  const qty = maxed ? most : parseFloat(text) || 0;
+  const quote = quoteSend(token, Math.min(qty, all), network);
+  const fee = planFee(spend.tokens, quote.feeNetwork, quote.feeUsd, { symbol: token.symbol, qty }, feeToken);
+  const who = checkRecipient(to, known);
+
+  const pickShare = (share: number) => {
+    setMaxed(share === 1);
+    setText(amountText(share === 1 ? most : all * share, m.priceUsd));
+  };
+  const theMost = { label: `Use the most you can: ${formatAmount(most, m.priceUsd)}`, run: () => pickShare(1) };
+  const feeTicker = networkById(quote.feeNetwork);
+
+  const problem: Problem | null =
+    most <= 0
+      ? { text: `The ${formatUsd(quote.feeUsd)} fee is more than this ${m.ticker} is worth.`, fix: { label: `Add some ${feeTicker.feeTicker} for fees`, run: () => router.push(`/buy?token=${feeTicker.feeSymbol}`) } }
+      : qty <= 0
+        ? { text: "Enter how much to send.", fix: { label: "Use half", run: () => pickShare(0.5) } }
+        : qty > all + 1e-9
+          ? { text: `You have ${formatTokenQty(all, m)}.`, fix: theMost }
+          : !fee.pay || (fee.pay.symbol === token.symbol && qty + fee.pay.qty > all + 1e-9)
+            ? { text: "That leaves nothing to pay the network fee.", fix: theMost }
+            : !who.ok
+              ? { text: who.why, fix: to ? { label: "Clear it", run: () => setTo("") } : { label: "Choose who gets it", run: () => document.getElementById("send-to")?.focus() } }
+              : who.lookalike && !checked
+                ? { text: "Check the warning about this address first.", fix: { label: "Use the address you know", run: () => setTo(who.lookalike!.address) } }
+                : null;
+
+  if (review)
+    return (
+      <Review
+        token={token}
+        m={m}
+        spend={spend}
+        r={review}
+        fee={planFee(spend.tokens, review.quote.feeNetwork, review.quote.feeUsd, { symbol: token.symbol, qty: review.qty }, feeToken)}
+        onFee={setFeeToken}
+        onBack={() => setReview(null)}
+      />
+    );
+
+  return (
+    <FlowPage
+      title={`Send ${m.ticker}`}
+      footer={
+        <MainButton
+          networks={quote.steps.flatMap((s) => (s.kind === "bridge" ? [s.from, s.to] : [s.network]))}
+          problem={problem}
+          onClick={() => {
+            if (!who.ok) return;
+            setReview({ qty, quote, to: who, network });
+            scrollPhoneToTop();
+          }}
+        >
+          Review
+        </MainButton>
+      }
+    >
+      <ConditionBanner />
+      <AmountBox
+        label="Amount"
+        value={text}
+        invalid={qty > all + 1e-9}
+        onChange={(v) => {
+          setText(v);
+          setMaxed(false);
+        }}
+        token={m}
+        onToken={() => router.push("/send")}
+        below={`${qty > 0 ? `About ${formatUsd(qty * m.priceUsd)} · ` : ""}You have ${money(token.valueUsd)}`}
+      />
+      <QuickShares onPick={pickShare} />
+      <To value={to} onChange={(v) => { setTo(v); setChecked(false); }} known={known} who={who} />
+      {who.ok && who.lookalike && <LookalikeWarning who={who} checked={checked} onChecked={setChecked} onUseKnown={() => setTo(who.lookalike!.address)} />}
+      {who.ok && who.first && !who.lookalike && (
+        <Warning>
+          <strong>You haven&apos;t sent here before.</strong> Compare the whole address with the person it belongs to. Sending a small amount first is a safe way to check.
+        </Warning>
+      )}
+      {nets.length > 1 && (
+        <div>
+          <RadioPills legend="They get it on" options={nets.map((n) => ({ id: n, label: n }))} value={network} onChange={setToNet} />
+          <p className="mt-2 text-sm text-muted">
+            {qty <= 0
+              ? "Ask them which network they use if you aren't sure."
+              : quote.bridges > 0
+                ? `Some of this is on another network. We move it to ${network} for you in the same step.`
+                : `You already have enough on ${network}, so nothing has to move first.`}
+          </p>
+        </div>
+      )}
+    </FlowPage>
+  );
+}
+
+const KIND_ICON = { own: WalletIcon, contact: UsersIcon, recent: CopyIcon };
+
+function To({ value, onChange, known, who }: { value: string; onChange: (v: string) => void; known: Known[]; who: Recipient }) {
+  const router = useRouter();
+  return (
+    <div>
+      <label htmlFor="send-to" className="text-sm font-medium text-secondary">
+        To
+      </label>
+      <div className="mt-1 flex min-h-[52px] items-center rounded-card border border-border bg-raised pl-3 focus-within:border-accent">
+        <input id="send-to" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Name or address" className="w-full min-w-0 bg-transparent py-3 text-fg placeholder:text-muted focus:outline-none" />
+        <button type="button" data-mobile-only onClick={() => router.push("/scan")} aria-label="Scan a QR code" className="flex h-[48px] w-[48px] shrink-0 items-center justify-center text-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+          <QrIcon size={20} />
+        </button>
+      </div>
+      {who.ok && who.known && (
+        <p className="mt-2 flex items-center gap-2 text-sm text-gain">
+          <CheckIcon size={16} strokeWidth={2.25} />
+          {who.known.kind === "own" ? `Your ${who.name} account` : who.name ? `${who.name}, in your contacts` : "You've sent here before"} · {shortAddress(who.address)}
+        </p>
+      )}
+      {!value && (
+        <>
+          {known.length > 0 && (
+            <ul aria-label="People and accounts" className="mt-2 divide-y divide-border rounded-card border border-border">
+              {known.map((k) => {
+                const Icon = KIND_ICON[k.kind];
+                return (
+                  <li key={k.id}>
+                    <button type="button" onClick={() => onChange(k.kind === "own" || k.name ? k.name : k.address)} className="flex min-h-[56px] w-full items-center gap-3 rounded-card px-3 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-raised text-secondary">
+                        <Icon size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{k.name || shortAddress(k.address)}</span>
+                        <span className="block text-sm text-muted">{k.kind === "own" ? "Your account" : k.kind === "contact" ? `Contact · ${shortAddress(k.address)}` : "Sent to before"}</span>
+                      </span>
+                      <ChevronRightIcon size={16} className="text-muted" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="mt-2 flex flex-wrap gap-x-4">
+            <span className="flex min-h-[44px] items-center text-sm text-muted">Try a sample:</span>
+            <button type="button" onClick={() => onChange(FRESH_SAMPLE)} className="min-h-[44px] text-sm font-medium text-accent">
+              New address
+            </button>
+            {known.some((k) => k.kind === "recent") && (
+              <button type="button" onClick={() => onChange(LOOKALIKE_ADDRESS)} className="min-h-[44px] text-sm font-medium text-accent">
+                Look-alike address
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function SendForm({
-  token,
-  draft,
-  onChange,
-  onBack,
-  onNext,
-}: {
-  token: Token;
-  draft: Draft;
-  onChange: (d: Draft) => void;
-  onBack: () => void;
-  onNext: () => void;
-}) {
-  const [touched, setTouched] = useState(false);
-  const nets = networkAmounts(token);
-  const amount = parseFloat(draft.amount) || 0;
-  const quote = quoteSend(token, amount, draft.toNetwork);
-  const max = maxSendable(token, draft.toNetwork);
-  const usd = amount * unitPrice(token);
-
-  const amountError =
-    amount <= 0
-      ? "Enter an amount."
-      : !quote.affordable
-        ? `That is more than you can send after fees. The most is ${formatQty(max, token)}.`
-        : null;
-  const recipientError = draft.recipient.trim().length < 3 ? "Enter an address or username." : null;
-  const valid = !amountError && !recipientError;
-
+/** Shows both addresses with the part that differs marked. */
+function LookalikeWarning({ who, checked, onChecked, onUseKnown }: { who: Extract<Recipient, { ok: true }>; checked: boolean; onChecked: (v: boolean) => void; onUseKnown: () => void }) {
+  const known = who.lookalike!;
+  const line = (a: string) => (
+    <span className="mt-1 block font-mono text-xs leading-relaxed break-all">
+      {a.slice(0, 6)}
+      <span className="bg-loss/20 text-loss">{a.slice(6, -4)}</span>
+      {a.slice(-4)}
+    </span>
+  );
   return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        setTouched(true);
-        if (valid) onNext();
-      }}
-      className="space-y-5"
-    >
-      <StepHeader title="Amount and recipient" onBack={onBack} />
-
-      <div>
-        <label htmlFor="send-amount" className="text-sm font-medium text-secondary">
-          Amount
-        </label>
-        <div className="mt-1 flex min-h-[56px] items-center gap-2 rounded-card border border-border bg-raised px-3 focus-within:border-accent">
-          <input
-            id="send-amount"
-            inputMode="decimal"
-            autoComplete="off"
-            value={draft.amount}
-            onChange={(e) => onChange({ ...draft, amount: e.target.value.replace(/[^0-9.]/g, "") })}
-            aria-invalid={touched && !!amountError}
-            aria-describedby="send-amount-help"
-            placeholder="0"
-            className="w-full bg-transparent font-display text-2xl text-fg placeholder:text-muted focus:outline-none"
-          />
-          <span className="text-secondary">{token.ticker}</span>
-          <button
-            type="button"
-            onClick={() => onChange({ ...draft, amount: String(max) })}
-            className="min-h-[44px] rounded-pill border border-border px-4 text-xs font-semibold text-accent hover:bg-accent/10"
-          >
-            Max
-          </button>
-        </div>
-        <p id="send-amount-help" className={`mt-1 text-sm ${touched && amountError ? "text-loss" : "text-muted"}`}>
-          {touched && amountError ? amountError : `About ${formatUsd(usd)} · you have ${formatQty(totalQty(token), token)}`}
-        </p>
-      </div>
-
-      <div>
-        <label htmlFor="send-to" className="text-sm font-medium text-secondary">
-          Recipient
-        </label>
-        <input
-          id="send-to"
-          autoComplete="off"
-          spellCheck={false}
-          value={draft.recipient}
-          onChange={(e) => onChange({ ...draft, recipient: e.target.value })}
-          aria-invalid={touched && !!recipientError}
-          aria-describedby={touched && recipientError ? "send-to-help" : undefined}
-          placeholder="Address or username"
-          className="mt-1 min-h-[52px] w-full rounded-card border border-border bg-raised px-3 text-fg placeholder:text-muted focus:border-accent focus:outline-none"
-        />
-        {touched && recipientError && (
-          <p id="send-to-help" className="mt-1 text-sm text-loss">
-            {recipientError}
-          </p>
-        )}
-        {!draft.recipient && (
-          <button
-            type="button"
-            onClick={() => onChange({ ...draft, recipient: SAMPLE_RECIPIENT })}
-            className="min-h-[44px] text-sm font-medium text-accent"
-          >
-            Use a sample address
-          </button>
-        )}
-      </div>
-
-      <fieldset>
-        <legend className="text-sm font-medium text-secondary">Recipient gets it on</legend>
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          {nets.map((n) => {
-            const on = draft.toNetwork === n.network;
-            return (
-              <label
-                key={n.network}
-                className={`flex min-h-[48px] cursor-pointer items-center justify-center rounded-pill border text-sm font-medium ${
-                  on ? "border-accent bg-accent/10 text-fg" : "border-border text-secondary hover:bg-raised"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="to-network"
-                  value={n.network}
-                  checked={on}
-                  onChange={() => onChange({ ...draft, toNetwork: n.network })}
-                  className="sr-only"
-                />
-                {n.network}
-              </label>
-            );
-          })}
-        </div>
-        <p className="mt-1 text-sm text-muted">
-          {!(parseFloat(draft.amount) > 0)
-            ? "Enter an amount to see if a bridge is needed."
-            : quote.bridges > 0
-              ? "Part of this comes from another network. The wallet bridges it for you."
-              : "You already have enough on this network. No bridge needed."}
-        </p>
-      </fieldset>
-
-      <button
-        type="submit"
-        className="min-h-[48px] w-full rounded-pill bg-accent font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        Review
+    <section role="alert" className="rounded-card border border-loss/50 bg-loss/10 p-4 text-sm">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <AlertTriangleIcon size={18} className="text-loss" />
+        This is not the address you know
+      </h2>
+      <p className="mt-1 text-secondary">The start and end match {known.name || "one you have used"}, but the middle is different. Scammers make addresses like this on purpose.</p>
+      <p className="mt-3 text-xs text-muted">You entered</p>
+      {line(who.address)}
+      <p className="mt-2 text-xs text-muted">You&apos;ve used</p>
+      {line(known.address)}
+      <button type="button" onClick={onUseKnown} className="mt-3 min-h-[44px] w-full rounded-pill bg-raised font-semibold hover:brightness-125 focus-visible:outline-2 focus-visible:outline-accent">
+        Use the address I know
       </button>
-    </form>
+      <label className="mt-1 flex min-h-[44px] cursor-pointer items-center gap-3">
+        <input type="checkbox" checked={checked} onChange={(e) => onChecked(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />I checked every character, and this one is right
+      </label>
+    </section>
   );
 }
 
-// ---------- Send: review ----------
+// ---------- Review ----------
 
-const short = (addr: string) => (addr.length > 14 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr);
-
-function stepText(s: RouteStep, token: Token, to: string) {
+function stepText(s: RouteStep, m: MarketInfo, to: string) {
+  const q = formatTokenQty(s.amount, m);
   switch (s.kind) {
     case "use":
-      return `Use ${formatQty(s.amount, token)} you already have on ${s.network}`;
+      return `Use ${q} you already have on ${s.network}`;
     case "bridge":
-      return `Bridge ${formatQty(s.amount, token)} from ${s.from} to ${s.to}`;
+      return `Move ${q} from ${s.from} to ${s.to}`;
     case "send":
-      return `Send ${formatQty(s.amount, token)} to ${short(to)} on ${s.network}`;
+      return `Send ${q} to ${to} on ${s.network}`;
   }
 }
 
-function Review({ token, draft, onBack }: { token: Token; draft: Draft; onBack: () => void }) {
-  const router = useRouter();
-  const startTx = useAppStore((s) => s.startTx);
-  const amount = parseFloat(draft.amount) || 0;
-  const quote = quoteSend(token, amount, draft.toNetwork);
-  const qty = formatQty(amount, token);
+function Review({ token, m, spend, r, fee, onFee, onBack }: { token: Token; m: MarketInfo; spend: Portfolio; r: Reviewing; fee: FeePlan; onFee: (s: string) => void; onBack: () => void }) {
+  const confirm = useConfirm();
+  const patch = useAppStore((s) => s.patch);
+  const recordUse = useAppStore((s) => s.recordUse);
+  const { quote, qty, to, network } = r;
+  const text = formatTokenQty(qty, m);
+  const name = to.name ?? shortAddress(to.address);
+  const networks = Array.from(new Set(quote.steps.flatMap((s) => (s.kind === "bridge" ? [s.from, s.to] : [s.network]))));
+  const usd = qty * m.priceUsd;
 
-  const confirm = () => {
-    const networks = quote.steps.flatMap((s) => (s.kind === "bridge" ? [s.from] : []));
-    const id = startTx({
-      label: `Sending ${qty}`,
-      resolveAfterMs: SEND_RESOLVES_AFTER_MS,
-      effects: leave(token.symbol, takeFrom(token, amount + quote.feeToken, draft.toNetwork)),
+  const send = () => {
+    recordUse("send");
+    const arrive: Effect[] = to.accountId ? [{ t: "token", symbol: m.symbol, network, qty, account: to.accountId }] : [];
+    if (!to.accountId) patch((p) => ({ recents: [to.address, ...p.recents.filter((x) => x !== to.address)] }));
+    confirm({
+      label: `Sending ${text}`,
+      resolveAfterMs: quote.bridges ? 7_000 : 5_000,
+      effects: [...spendEffects(spend.tokens, token.symbol, qty, fee, network), ...arrive],
       tx: {
         kind: "send",
-        title: `Sent ${token.ticker}`,
-        detail: `To ${short(draft.recipient)} · ${draft.toNetwork}`,
-        amountUsd: Math.round(amount * unitPrice(token) * 100) / 100,
+        title: `Sent ${m.ticker} to ${name}`,
+        detail: `${text} · ${network}`,
+        amountUsd: Math.round(usd * 100) / 100,
         direction: "out",
-        symbol: token.symbol,
-        gave: { label: qty, usd: amount * unitPrice(token) },
-        got: { label: qty, network: draft.toNetwork },
+        symbol: m.symbol,
+        gave: { label: text, usd },
+        got: { label: text, usd, network },
         feeUsd: quote.feeUsd,
-        networks: [...networks, draft.toNetwork],
-        who: draft.recipient,
-        why: `The fee came from your ${token.ticker}, on top of the ${qty} they received.`,
+        networks,
+        who: to.name ?? to.address,
+        why: `${quote.bridges ? `Part of it was on another network, so we moved it to ${network} first. ` : ""}They got the full ${text}. ${fee.why}`,
+        retry: `/send?token=${m.symbol}&to=${encodeURIComponent(to.name ?? to.address)}&amount=${amountText(qty, m.priceUsd)}`,
+        next: { label: "Send again", href: `/send?to=${encodeURIComponent(to.name ?? to.address)}` },
       },
     });
-    router.push(`/receipt?id=${id}`);
   };
 
   return (
-    <div className="space-y-4">
-      <StepHeader title="Review send" onBack={onBack} />
-
-      <p className="rounded-card border border-border bg-raised p-4 text-base leading-relaxed text-fg">
-        You send {qty}. Recipient gets {qty} on {draft.toNetwork}.
-      </p>
-
-      <dl className="divide-y divide-border rounded-card border border-border px-4 text-sm">
-        <div className="flex justify-between gap-4 py-3">
-          <dt className="text-muted">To</dt>
-          <dd className="font-medium" title={draft.recipient}>
-            {short(draft.recipient)}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-4 py-3">
-          <dt className="text-muted">Network</dt>
-          <dd className="font-medium">{draft.toNetwork}</dd>
-        </div>
-        <div className="py-3">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">Fee, all in</dt>
-            <dd className="font-medium">Up to {formatUsd(quote.feeUsd)}</dd>
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            Covers {quote.bridges > 0 ? "network and bridge fees" : "the network fee"}, with room for
-            price moves. If it costs less, you pay less. Paid from your {token.ticker}, not from what
-            the recipient gets.
-          </p>
-        </div>
-      </dl>
-
-      <details className="group rounded-card border border-border">
-        <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between px-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
-          <span className="flex items-center gap-2">
-            <BridgeIcon size={16} className="text-muted" />
-            Route
-            <span className="font-normal text-muted">
-              · {quote.steps.length} steps{quote.bridges > 0 ? `, ${quote.bridges} bridge` : ""}
-            </span>
-          </span>
-          <ChevronRightIcon size={16} className="text-muted transition-transform group-open:rotate-90" />
-        </summary>
-        <ol className="space-y-3 px-4 pb-4 text-sm">
-          {quote.steps.map((s, i) => (
-            <li key={i} className="flex gap-3">
-              <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                  s.kind === "bridge" ? "bg-accent/15 text-accent" : "bg-raised text-secondary"
-                }`}
-              >
-                {i + 1}
-              </span>
-              <span className="pt-1 text-secondary">
-                {stepText(s, token, draft.recipient)}
-                {s.kind === "bridge" && <span className="block text-xs text-muted">Usually under a minute</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </details>
-
-      <button
-        type="button"
-        onClick={confirm}
-        className="min-h-[48px] w-full rounded-pill bg-accent font-semibold text-bg hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    <FlowPage
+      title="Review send"
+      onBack={onBack}
+      footer={
+        <MainButton networks={networks} onClick={send} problem={fee.pay ? null : { text: "Nothing left to pay the fee.", fix: { label: "Change the amount", run: onBack } }}>
+          Send {text}
+        </MainButton>
+      }
+    >
+      {to.lookalike && <Warning>This address looks like one you know, but it isn&apos;t the same. You said you checked it.</Warning>}
+      <ReviewDetails
+        leavesLabel="You send"
+        leaves={{ value: text, note: `About ${formatUsd(usd)}` }}
+        arrivesLabel="They get"
+        arrives={{ value: text, note: `On ${network}. The fee is separate, so they get all of it.` }}
+        feeUsd={quote.feeUsd}
+        fee={fee}
+        onFee={onFee}
+        takes={quote.bridges ? "About a minute" : networkById(network).takes}
+        risks={["Sends can't be undone. If the address is wrong, nobody can get it back.", `If they don't use ${network}, they may not see it arrive.`]}
       >
-        Confirm send
-      </button>
-    </div>
+        <ReviewRow label="To" value={name} note={<span className="font-mono break-all">{to.address}</span>} />
+      </ReviewDetails>
+      {quote.bridges > 0 && (
+        <details className="group rounded-card border border-border">
+          <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between px-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center gap-2">
+              <BridgeIcon size={16} className="text-muted" />
+              How it gets there <span className="font-normal text-muted">· {quote.steps.length} steps</span>
+            </span>
+            <ChevronRightIcon size={16} className="text-muted transition-transform group-open:rotate-90" />
+          </summary>
+          <ol className="space-y-3 px-4 pb-4 text-sm">
+            {quote.steps.map((s, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-raised text-xs font-semibold text-secondary">{i + 1}</span>
+                <span className="pt-1 text-secondary">{stepText(s, m, name)}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </FlowPage>
   );
 }

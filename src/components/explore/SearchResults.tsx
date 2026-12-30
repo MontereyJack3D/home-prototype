@@ -9,7 +9,7 @@ import { ChevronRightIcon, TargetIcon, UsersIcon } from "@/components/icons";
 import { LOOKALIKE, PREDICTIONS, SITES, TRADERS } from "@/data/explore";
 import { ACTIONS } from "@/lib/actions";
 import { formatPrice, formatUsd } from "@/lib/format";
-import { MARKET } from "@/lib/market";
+import { MARKET, RWA_MARKET } from "@/lib/market";
 import { useAppStore } from "@/lib/store";
 import { card } from "./parts";
 import { SiteMark } from "./VisitRoom";
@@ -52,7 +52,7 @@ export function SearchResults({ query, data, onTry }: { query: string; data: Por
   const own = data.tokens.filter((t) => !t.unverified && has(t.name, t.ticker));
   const ownPredictions = data.predictions.filter((p) => has(p.market));
   const ownSet = new Set(own.map((t) => t.symbol));
-  const market = [...MARKET, LOOKALIKE].filter((m) => !ownSet.has(m.symbol) && has(m.name, m.ticker));
+  const market = [...MARKET, ...RWA_MARKET, LOOKALIKE].filter((m) => !ownSet.has(m.symbol) && has(m.name, m.ticker));
   const predictions = PREDICTIONS.filter((p) => has(p.question, p.topic));
   const traders = TRADERS.filter((t) => has(t.name, t.focus));
   const sites = SITES.filter((s) => has(s.name, s.what, s.job));
@@ -70,7 +70,7 @@ export function SearchResults({ query, data, onTry }: { query: string; data: Por
           {actions.map((a) => {
             const Icon = a.icon;
             return (
-              <Row key={a.id} href={a.href ?? "/actions"} title={a.label} sub={a.description}>
+              <Row key={a.id} href={a.href} title={a.label} sub={a.description}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-bg">
                   <Icon size={18} strokeWidth={2.25} />
                 </span>
@@ -86,14 +86,14 @@ export function SearchResults({ query, data, onTry }: { query: string; data: Por
               key={t.symbol}
               href={`/token/${t.symbol}`}
               title={t.name}
-              sub={t.networks ? `All networks · ${t.networks.length}` : t.ticker}
+              sub={t.networks && t.networks.length > 1 ? `All networks · ${t.networks.length}` : t.ticker}
               right={privacy ? HIDDEN : formatUsd(t.valueUsd)}
             >
               <TokenAvatar symbol={t.symbol} ticker={t.ticker} size={36} />
             </Row>
           ))}
           {ownPredictions.map((p) => (
-            <Row key={p.id} href="/home" title={p.market} sub={`${p.side} · ${p.marketPct}% chance`} right={privacy ? HIDDEN : formatUsd(p.valueUsd)}>
+            <Row key={p.id} href={`/market?id=${p.marketId}`} title={p.market} sub={`${p.side} · ${p.marketPct}% chance`} right={privacy ? HIDDEN : formatUsd(p.valueUsd)}>
               <Round><TargetIcon size={18} /></Round>
             </Row>
           ))}
@@ -104,7 +104,7 @@ export function SearchResults({ query, data, onTry }: { query: string; data: Por
           {market.slice(0, 4).map((m) => (
             <Row
               key={m.symbol}
-              href={m === LOOKALIKE ? "/explore?room=trade" : `/token/${m.symbol}`}
+              href={`/token/${m.symbol}`}
               title={m.name}
               sub={m === LOOKALIKE ? "SEND · A token, not the action" : m.ticker}
               right={formatPrice(m.priceUsd)}
@@ -126,7 +126,7 @@ export function SearchResults({ query, data, onTry }: { query: string; data: Por
       {traders.length > 0 && (
         <Group title="Follow">
           {traders.map((t) => (
-            <Row key={t.id} href={`/explore?room=follow&open=${t.id}`} title={t.name} sub={t.focus}>
+            <Row key={t.id} href={`/trader?id=${t.id}`} title={t.name} sub={t.focus}>
               <Round><UsersIcon size={18} /></Round>
             </Row>
           ))}
@@ -135,7 +135,7 @@ export function SearchResults({ query, data, onTry }: { query: string; data: Por
       {sites.length > 0 && (
         <Group title="Visit">
           {sites.map((s) => (
-            <Row key={s.id} href={`/explore?room=visit&job=${s.job}`} title={s.name} sub={s.what}>
+            <Row key={s.id} href={`/site?id=${s.id}`} title={s.name} sub={s.what}>
               <SiteMark site={s} />
             </Row>
           ))}
