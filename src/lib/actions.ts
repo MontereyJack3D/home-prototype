@@ -87,3 +87,7 @@ export const DEFAULT_SHORTCUTS: Record<UserState, ActionId[]> = {
   holder: ["buy", "swap", "send", "receive"],
   trader: topByUsage(MOCK.trader.usage),
 };
+
+/** What everyone gets with personalization off. */
+export const PLAIN_SHORTCUTS: ActionId[] = DEFAULT_SHORTCUTS.new;
+export const shortcutsFor = (state: UserState, personalize: boolean): ActionId[] => [...(personalize ? DEFAULT_SHORTCUTS[state] : PLAIN_SHORTCUTS)];

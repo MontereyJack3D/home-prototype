@@ -37,6 +37,7 @@ const IDEA_ICON: Record<IdeaKind, IconComponent> = {
 export function ForYou({ data, withToken }: { data: Portfolio; withToken: string | null }) {
   const isNew = data.userState === "new";
   const all = isNew ? STARTS : PICKS[data.userState as "holder" | "trader"];
+  const personal = useAppStore((s) => s.settings.personalize) || isNew;
   const [hidden, setHidden] = useState<string[]>([]);
   const picks = all.filter((p) => !hidden.includes(p.id)).slice(0, MAX_PICKS);
 
@@ -44,7 +45,17 @@ export function ForYou({ data, withToken }: { data: Portfolio; withToken: string
     <div className="flex flex-col gap-6">
       {!isNew && <UseWhatYouHave data={data} withToken={withToken} />}
 
-      <section aria-labelledby="picks-h">
+      {!personal && (
+        <p className="text-sm text-secondary">
+          Picks are off.{" "}
+          <Link href="/settings?see=home" className="font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+            Turn them on
+          </Link>{" "}
+          to see up to three that fit what you hold.
+        </p>
+      )}
+
+      {personal && <section aria-labelledby="picks-h">
         <h2 id="picks-h" className="mb-2 font-display text-lg font-semibold">
           {isNew ? "Three ways to start" : "Picked for you"}
         </h2>
@@ -56,7 +67,7 @@ export function ForYou({ data, withToken }: { data: Portfolio; withToken: string
         <p className="mt-4 text-center text-xs text-muted">
           {isNew ? "Not ready? Look around first. Nothing here spends anything until you confirm." : "That's everything for today. No ads, and no endless feed."}
         </p>
-      </section>
+      </section>}
     </div>
   );
 }

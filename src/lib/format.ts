@@ -34,5 +34,9 @@ export function formatPrice(n: number) {
 /** "$50" for whole dollars, "$12.50" otherwise. */
 export const shortUsd = (n: number) => usd.format(n).replace(/\.00$/, "");
 
+/** Sample exchange rates, for the second currency in Settings. */
+const RATES = { EUR: 0.92, GBP: 0.79 };
+export const inCurrency = (n: number, currency: keyof typeof RATES) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n * RATES[currency]);
+
 /** Small fees read better in cents: "1¢", "12¢", "$1.05". */
 export const smallUsd = (n: number) => (n > 0 && n < 1 ? `${Math.max(1, Math.round(n * 100))}¢` : usd.format(n));

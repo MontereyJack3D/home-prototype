@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { FakeSite } from "@/components/extension/FakeSite";
 import { SiteBar } from "@/components/extension/SiteBar";
+import { LockScreen, useAutoLock } from "@/components/shell/LockScreen";
 import { useAppStore } from "@/lib/store";
 
 const FRAME = {
@@ -22,6 +23,8 @@ const FRAME = {
 export function PhoneFrame({ children, sheet }: { children: ReactNode; sheet?: ReactNode }) {
   const extension = useAppStore((s) => s.device === "extension");
   const full = useAppStore((s) => s.extensionFull);
+  const locked = useAppStore((s) => s.locked);
+  useAutoLock();
   const look = !extension ? "mobile" : full ? "full" : "extension";
   const outer = {
     mobile: "sm:items-center sm:justify-center sm:py-8",
@@ -33,10 +36,11 @@ export function PhoneFrame({ children, sheet }: { children: ReactNode; sheet?: R
       {look === "extension" && <FakeSite />}
       <div className={`relative overflow-hidden bg-bg ${FRAME[look]}`} data-phone-frame>
         {extension && <SiteBar />}
-        <div data-scroll className={`no-scrollbar absolute inset-x-0 bottom-0 overflow-y-auto overscroll-contain ${extension ? "top-[52px]" : "top-0"}`}>
+        <div data-scroll inert={locked} className={`no-scrollbar absolute inset-x-0 bottom-0 overflow-y-auto overscroll-contain ${extension ? "top-[52px]" : "top-0"}`}>
           {children}
         </div>
-        {sheet}
+        {!locked && sheet}
+        {locked && <LockScreen />}
       </div>
     </div>
   );

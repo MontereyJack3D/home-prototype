@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { usePortfolio, type Portfolio } from "@/lib/balanceService";
-import { formatUsd, shortUsd } from "@/lib/format";
+import { inCurrency, formatUsd, shortUsd } from "@/lib/format";
 import { useAppStore, usePersona } from "@/lib/store";
 import { HIDDEN } from "@/components/BalanceBlock";
 import { ConditionBanner, LoadError } from "@/components/ConditionNotice";
@@ -62,6 +62,7 @@ const ACTIONS: { label: string; href: string; Icon: IconComponent; spends: boole
 function Account({ data }: { data: Portfolio }) {
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
+  const also = useAppStore((s) => s.settings.alsoShow);
   const offline = useAppStore((s) => s.condition === "offline");
   const hasCard = usePersona((p) => !!p.card);
   const { balanceUsd, apyPct, earnedMonthUsd, weeks } = data.money;
@@ -72,6 +73,7 @@ function Account({ data }: { data: Portfolio }) {
         <button type="button" onClick={togglePrivacy} aria-pressed={privacy} aria-label={privacy ? "Balance hidden. Show amounts" : `Money balance ${formatUsd(balanceUsd)}. Hide amounts`} className="rounded-card font-display text-5xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-accent">
           {show(balanceUsd)}
         </button>
+        {also !== "none" && <p className="mt-1 text-sm text-secondary">{privacy ? HIDDEN : `About ${inCurrency(balanceUsd, also)}`}</p>}
         <p className="mt-1 text-sm">
           Earning about {apyPct.toFixed(1)}% a year today. <span className="text-muted">This can change.</span>
         </p>

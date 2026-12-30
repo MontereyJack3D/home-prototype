@@ -26,7 +26,6 @@ const SHARED: Tab[] = [
   { id: "money", href: "/money", label: "Money", Icon: WalletIcon },
 ];
 
-// Explore, Money and Social are placeholder screens in this prototype.
 const TABS: Record<NavVersion, Tab[]> = {
   current: [...SHARED, { id: "social", href: "/social", label: "Social", Icon: UsersIcon }],
   proposed: [...SHARED, { id: "activity", href: "/history", label: "Activity", Icon: ClockIcon }],

@@ -1,14 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useAppStore } from "@/lib/store";
 import { BottomSheet } from "@/components/BottomSheet";
-import { ChevronRightIcon, ClockIcon, ShieldIcon, InfoIcon, MenuIcon } from "@/components/icons";
+import { ClockIcon, InfoIcon, MenuIcon, ShieldIcon } from "@/components/icons";
+import { RowLink } from "@/components/settings/parts";
 
 const MENU = [
-  { label: "Security and privacy", hint: "Recovery phrase, approvals, passcode", Icon: ShieldIcon },
-  { label: "Settings", hint: "Currency, networks, notifications", Icon: MenuIcon },
-  { label: "Help", hint: "Guides and support", Icon: InfoIcon },
+  { href: "/security", label: "Security and privacy", hint: "Lock, recovery phrase, approvals", Icon: ShieldIcon },
+  { href: "/settings", label: "Settings", hint: "Shortcuts, currency, contacts, notifications", Icon: MenuIcon },
+  { href: "/help", label: "Help", hint: "Short lessons and support", Icon: InfoIcon },
 ];
 
 /** From the menu icon in the header. */
@@ -18,33 +18,17 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <BottomSheet open={open} onClose={onClose} title="Menu" inPhoneFrame>
       <ul className="-mx-2">
-        {!activityIsTab && <li>
-          <Link
-            href="/history"
-            onClick={onClose}
-            className="flex min-h-[56px] items-center gap-3 rounded-card px-2 hover:bg-raised"
-          >
-            <ClockIcon size={20} className="text-secondary" />
-            <span className="flex-1">
-              <span className="block font-medium">History</span>
-              <span className="block text-sm text-muted">Every transaction, newest first</span>
-            </span>
-            <ChevronRightIcon size={16} className="text-muted" />
-          </Link>
-        </li>}
-        {MENU.map(({ label, hint, Icon }) => (
-          <li key={label} className="flex min-h-[56px] items-center gap-3 px-2">
-            <Icon size={20} className="text-secondary" />
-            <span className="flex-1">
-              <span className="block font-medium">{label}</span>
-              <span className="block text-sm text-muted">{hint}</span>
-            </span>
+        {!activityIsTab && (
+          <li>
+            <RowLink href="/history" label="History" hint="Every transaction, newest first" Icon={ClockIcon} onClick={onClose} />
+          </li>
+        )}
+        {MENU.map((m) => (
+          <li key={m.href}>
+            <RowLink {...m} onClick={onClose} />
           </li>
         ))}
       </ul>
-      <p className="mt-2 pb-2 text-sm text-muted">
-        {activityIsTab ? "These screens are not built in this prototype." : "Only History is built in this prototype."}
-      </p>
     </BottomSheet>
   );
 }

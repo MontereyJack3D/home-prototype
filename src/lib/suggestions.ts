@@ -82,7 +82,7 @@ export const RULES: SuggestionRule[] = [
       body: `${v.spender} can still move your ${v.token}. Revoking takes one approval and a small network fee.`,
     }),
     cta: "Review approvals",
-    href: () => "/actions",
+    href: () => "/security?see=approvals",
     sample: { n: "1", spender: "0x4c1d…9e07 (unverified)", token: "USDC" },
   },
   {
@@ -104,7 +104,7 @@ export const RULES: SuggestionRule[] = [
       body: "If you lose this device, your recovery phrase is the only way back into your wallet. It takes about 2 minutes.",
     }),
     cta: "Back up now",
-    href: () => "/actions",
+    href: () => "/security?see=phrase",
     sample: {},
   },
   {
@@ -119,6 +119,7 @@ export const RULES: SuggestionRule[] = [
       const pos = p.perps?.positions.find((x) => x.nearLiquidation);
       if (!pos) return miss("No position within 6% of liquidation");
       return hit(`${pos.asset} ${pos.side.toLowerCase()} is within 6% of liquidation`, {
+        id: pos.id,
         asset: pos.asset,
         side: pos.side.toLowerCase(),
         liq: usd(pos.liqPrice),
@@ -129,8 +130,8 @@ export const RULES: SuggestionRule[] = [
       body: `${v.asset} is within 6% of your ${v.liq} liquidation price. Add margin or reduce the position to lower the risk.`,
     }),
     cta: "Manage position",
-    href: () => "/actions",
-    sample: { asset: "ETH", side: "short", liq: "$1,520.00" },
+    href: (v) => `/position?id=${v.id}&do=margin`,
+    sample: { id: "perp-eth", asset: "ETH", side: "short", liq: "$1,520.00" },
   },
 
   // ---------- Growth ----------
@@ -153,7 +154,7 @@ export const RULES: SuggestionRule[] = [
       body: "Pick a first move: save in dollars, buy a token or make a prediction. Each takes about a minute.",
     }),
     cta: "Choose a first move",
-    href: () => "/onboarding/save",
+    href: () => "/explore",
     sample: { total: "$50.00" },
   },
   {
@@ -184,28 +185,28 @@ export const RULES: SuggestionRule[] = [
       body: `You don't usually use ${v.network}. Move it to ${v.usual} so it's ready when you need it. This is a bridge, so a small fee applies.`,
     }),
     cta: "Review bridge",
-    href: (v) => `/token/${v.symbol}`,
+    href: (v) => `/swap?from=${v.symbol}&to=${v.symbol}&fromNetwork=${encodeURIComponent(v.network)}&toNetwork=${encodeURIComponent(v.usual)}`,
     sample: { symbol: "usdc", ticker: "USDC", network: "Network C", value: "$62.00", usual: "Network A" },
   },
   {
     id: "claim-winnings",
-    name: "Claim a winning prediction",
+    name: "Use a prediction payout",
     states: ["holder", "trader"],
     type: "growth",
     kind: "general",
     rank: 25,
-    metric: "winnings_claimed",
+    metric: "winnings_used",
     trigger: ({ signals }) => {
       const c = signals.claimable[0];
-      if (!c) return miss("No resolved predictions to claim");
+      if (!c) return miss("No winning prediction yet");
       return hit(`${c.market} resolved Yes`, { market: c.market, payout: usd(c.payoutUsd) });
     },
     copy: (v) => ({
       title: `You won: ${v.market}`,
-      body: `${v.payout} is ready to claim. Claiming adds it to your balance.`,
+      body: `${v.payout} is in your balance as USDC. Nothing to claim. See what you can do with it.`,
     }),
-    cta: "Claim winnings",
-    href: () => "/history",
+    cta: "See my options",
+    href: () => "/explore?with=usdc",
     sample: { market: "Arsenal win EPL 2027", payout: "$67.86" },
   },
   {
@@ -220,6 +221,7 @@ export const RULES: SuggestionRule[] = [
       const pos = p.perps?.positions.find((x) => x.stopLoss === undefined);
       if (!pos) return miss("Every open position has a stop loss");
       return hit(`${pos.asset} ${pos.side.toLowerCase()} has no stop loss`, {
+        id: pos.id,
         asset: pos.asset,
         side: pos.side.toLowerCase(),
         lev: String(pos.leverage),
@@ -230,8 +232,8 @@ export const RULES: SuggestionRule[] = [
       body: `Your ${v.lev}x position has no stop loss. One closes it automatically if the price moves against you, so a bad move costs less.`,
     }),
     cta: "Set stop loss",
-    href: () => "/actions",
-    sample: { asset: "ETH", side: "short", lev: "10" },
+    href: (v) => `/position?id=${v.id}&do=stop`,
+    sample: { id: "perp-eth", asset: "ETH", side: "short", lev: "10" },
   },
   {
     id: "starred-moved",
@@ -257,7 +259,7 @@ export const RULES: SuggestionRule[] = [
       body: `You starred ${v.ticker}. A move this size is worth a look before you trade.`,
     }),
     cta: "View price",
-    href: () => "/explore",
+    href: (v) => `/token/${v.ticker.toLowerCase()}`,
     sample: { ticker: "SOL", dir: "up", pct: "6.2%" },
   },
   {
@@ -300,7 +302,7 @@ export const RULES: SuggestionRule[] = [
       body: "Swap it to mUSD to earn in your Money account. This is a swap, so the rate and a small fee apply.",
     }),
     cta: "Review swap",
-    href: (v) => `/token/${v.symbol}`,
+    href: (v) => `/money/add?token=${v.symbol}`,
     sample: { symbol: "dai", ticker: "DAI", value: "$1.27" },
   },
   {
@@ -321,7 +323,7 @@ export const RULES: SuggestionRule[] = [
       body: "Keep some of it: move profit to your Money account to earn on it, or cash out to your bank.",
     }),
     cta: "Move profit",
-    href: () => "/actions",
+    href: () => "/money/add",
     sample: { pnl: "$88.40" },
   },
   {
@@ -343,7 +345,7 @@ export const RULES: SuggestionRule[] = [
       body: "Staking lets your ETH earn about 3% a year. You can unstake any time, though getting it back can take a few days.",
     }),
     cta: "Review staking",
-    href: () => "/token/eth",
+    href: () => "/stake",
     sample: { value: "$288.10" },
   },
   {
@@ -366,7 +368,7 @@ export const RULES: SuggestionRule[] = [
       body: `${v.n} tokens are worth under $1 each, ${v.total} in all. Swap them into one token in a single step. This is a swap, and fees can take a big share of amounts this small.`,
     }),
     cta: "Review cleanup",
-    href: () => "/actions",
+    href: () => "/batch-sell",
     sample: { n: "2", total: "$1.65" },
   },
   {
@@ -387,7 +389,7 @@ export const RULES: SuggestionRule[] = [
       body: "Pay anywhere cards work, straight from your wallet. You choose which tokens it spends.",
     }),
     cta: "Get the card",
-    href: () => "/actions",
+    href: () => "/money/card",
     sample: {},
   },
   {
@@ -409,7 +411,7 @@ export const RULES: SuggestionRule[] = [
       body: "Post your trades so others can follow and copy them. You choose what is public, and balances stay private.",
     }),
     cta: "Set up sharing",
-    href: () => "/actions",
+    href: () => "/share",
     sample: {},
   },
 ];

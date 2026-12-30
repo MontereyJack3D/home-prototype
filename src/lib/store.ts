@@ -79,6 +79,7 @@ export type Persona = {
   contacts: Contact[];
   recents: string[];
   watch: string[];
+  /** Token symbols and collectible ids. */
   hiddenTokens: string[];
   card: CardState | null;
   following: string[];
@@ -152,7 +153,7 @@ export type Settings = {
   sharePerformance: boolean;
   shareUsage: boolean;
 };
-const SETTINGS: Settings = { alsoShow: "none", networksOff: [], personalize: true, faceUnlock: true, lockAfter: "5", sharePerformance: false, shareUsage: false };
+const SETTINGS: Settings = { alsoShow: "none", networksOff: [], personalize: true, faceUnlock: true, lockAfter: "30", sharePerformance: false, shareUsage: false };
 
 type AppState = {
   /** False until saved state has loaded in the browser. Screens show skeletons, never a guess. */

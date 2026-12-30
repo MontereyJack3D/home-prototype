@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useAppStore, usePersona } from "@/lib/store";
 import { usePortfolio, useFreshness, useSpendable, type Portfolio } from "@/lib/balanceService";
-import { formatPrice, formatSignedUsd, formatUsd, pnlColor } from "@/lib/format";
+import { formatPrice, formatSignedUsd, formatUsd, pnlColor, inCurrency } from "@/lib/format";
 import type { Perp } from "@/data/mock";
 import { useSuggestions } from "@/lib/useSuggestions";
-import { ACTIONS, actionById, MOBILE_ONLY, type ActionId } from "@/lib/actions";
+import { findSite } from "@/data/explore";
+import { BottomSheet } from "@/components/BottomSheet";
+import { ACTIONS, actionById, DEFAULT_SHORTCUTS, MOBILE_ONLY, type ActionId } from "@/lib/actions";
 import { NotificationsSheet, useNotificationsSheet, useUnreadCount } from "@/components/home/NotificationsSheet";
 import dynamic from "next/dynamic";
 
@@ -61,6 +63,7 @@ export function HomeScreen() {
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
   const condition = useAppStore((s) => s.condition);
+  const also = useAppStore((s) => s.settings.alsoShow);
   const { data, loading: fetching, refreshing, refresh } = usePortfolio();
   const loading = fetching || condition === "loading";
   const freshness = useFreshness(data?.loadedAt);
@@ -80,14 +83,19 @@ export function HomeScreen() {
       refreshing={refreshing}
       showChange={userState !== "new" && !!data?.stated.todayChangeUsd}
       extra={
-        data && userState === "trader" && (data.perps?.positions.length || data.predictions.length) ? (
-          <p className="mt-1 text-sm text-secondary">
-            Open P&amp;L{" "}
-            <span className={privacy ? "text-muted" : pnlColor(data.totals.openPnlUsd)}>
-              {privacy ? HIDDEN : formatSignedUsd(data.totals.openPnlUsd)}
-            </span>
-          </p>
-        ) : undefined
+        data && (
+          <>
+            {also !== "none" && !showBefore && <p className="mt-1 text-sm text-secondary">{privacy ? HIDDEN : `About ${inCurrency(data.totals.totalUsd, also)}`}</p>}
+            {userState === "trader" && (data.perps?.positions.length || data.predictions.length) ? (
+              <p className="mt-1 text-sm text-secondary">
+                Open P&amp;L{" "}
+                <span className={privacy ? "text-muted" : pnlColor(data.totals.openPnlUsd)}>
+                  {privacy ? HIDDEN : formatSignedUsd(data.totals.openPnlUsd)}
+                </span>
+              </p>
+            ) : null}
+          </>
+        )
       }
     />
   );
@@ -521,7 +529,7 @@ function TraderHome({ data, balance }: HomeProps) {
       <SafetyAlerts data={data} />
       <Pending />
 
-      <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} caption={navVersion === "proposed" ? "Picked for how you trade · change them in search" : "Picked for how you trade · change them in +"} />
+      <ShortcutRow actions={shortcuts} paused={paused} onSelect={runShortcut} caption={`${shortcuts.join() === DEFAULT_SHORTCUTS.trader.join() ? "Picked for how you trade" : "Your 4 shortcuts"} · change them in ${navVersion === "proposed" ? "search" : "+"}`} />
 
       {(!!data.perps || data.predictions.length > 0) && <section aria-labelledby="open-h" className="space-y-2">
         <SectionHeader id="open-h" title="Open positions" value={money(positionsUsd)} />
@@ -604,25 +612,60 @@ function Watchlist({ data }: { data: Portfolio }) {
   );
 }
 
-/** Only when there are some. */
+/** Only when there are some. Tapping one says what it is and where it came from. */
 function Collectibles({ data }: { data: Portfolio }) {
+  const patch = useAppStore((s) => s.patch);
+  const [open, setOpen] = useState<Portfolio["collectibles"][number] | null>(null);
   if (data.collectibles.length === 0) return null;
+  const site = open && findSite(open.from);
   return (
     <section aria-labelledby="nft-h">
       <SectionHeader id="nft-h" title="Collectibles" />
       <ul className="divide-y divide-border rounded-card border border-border bg-surface px-4">
         {data.collectibles.map((c) => (
-          <li key={c.id} className="flex min-h-[64px] items-center gap-3 py-2">
-            <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent/40 to-gain/30">
-              <LayersIcon size={18} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{c.name}</span>
-              <span className={`block text-sm ${c.unverified ? "text-warning" : "text-muted"}`}>{c.unverified ? "Unverified, likely a scam" : c.from}</span>
-            </span>
+          <li key={c.id}>
+            <button type="button" onClick={() => setOpen(c)} className="flex min-h-[64px] w-full items-center gap-3 rounded-card py-2 text-left focus-visible:outline-2 focus-visible:outline-accent">
+              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent/40 to-gain/30">
+                <LayersIcon size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{c.name}</span>
+                <span className={`block text-sm ${c.unverified ? "text-warning" : "text-muted"}`}>{c.unverified ? "Unverified, likely a scam" : c.from}</span>
+              </span>
+            </button>
           </li>
         ))}
       </ul>
+      <BottomSheet open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ""} inPhoneFrame>
+        {open && (
+          <div className="space-y-4">
+            <div aria-hidden className="flex h-40 items-center justify-center rounded-card bg-gradient-to-br from-accent/40 to-gain/30">
+              <LayersIcon size={40} />
+            </div>
+            <p className="text-sm text-secondary">
+              {open.unverified
+                ? "We can't tell who made this. Don't open links in its name, and don't approve anything for it."
+                : `From ${open.from}. It isn't counted in your balance, because its price is only known when someone buys it.`}
+            </p>
+            {site && (
+              <Link href={`/site?id=${site.id}`} className={primaryCls}>
+                Open {site.name}
+              </Link>
+            )}
+            <button
+              type="button"
+              className={secondaryCls}
+              onClick={() => {
+                patch((p) => ({ hiddenTokens: [...p.hiddenTokens, open.id] }));
+                setOpen(null);
+              }}
+            >
+              Hide it
+            </button>
+            <p className="text-center text-sm text-muted">Bring it back in Security, under Tokens to review.</p>
+          </div>
+        )}
+      </BottomSheet>
     </section>
   );
 }

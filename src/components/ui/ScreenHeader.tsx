@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { ArrowLeftIcon } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 
@@ -13,15 +12,5 @@ export function ScreenHeader({ title }: { title: string }) {
       </IconButton>
       <h1 className="font-display text-lg font-semibold">{title}</h1>
     </header>
-  );
-}
-
-export function Placeholder({ children }: { children: ReactNode }) {
-  return (
-    <main className="px-4 py-6">
-      <div className="rounded-card border border-border bg-surface p-4 text-sm text-secondary">
-        {children}
-      </div>
-    </main>
   );
 }

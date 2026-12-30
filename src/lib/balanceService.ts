@@ -32,6 +32,8 @@ export type Portfolio = Omit<MockAccount, "perps" | "transactions" | "pendingTx"
   perps: PerpsAccount | null;
   transactions: (Transaction & { at: number })[];
   collectibles: Collectible[];
+  /** Tokens and collectibles the person hid. Not counted in any total. */
+  hidden: { id: string; ticker: string; name: string }[];
   /** Nothing has happened in this wallet yet: Home shows the first-session layout. */
   fresh: boolean;
   /** The person started with an empty wallet in this demo. Keeps growth suggestions quiet. */
@@ -74,7 +76,8 @@ function lineItems(a: AccountSeed, p: Persona, extra: { accountId: string; effec
   const perps = applyPerps(perpsBase, mine);
   const perpsUsd = perps ? sum([perps.cashUsd, ...perps.positions.map((x) => x.marginUsd + x.pnlUsd)]) : 0;
   const collectibles = mine.flatMap((e) => (e.t === "collectible" ? [e.item] : []));
-  return { tokens, predictions, perps, perpsUsd, collectibles };
+  const hidden = [...tokens.map((t) => ({ id: t.symbol, ticker: t.ticker, name: t.name })), ...collectibles.map((c) => ({ id: c.id, ticker: "NFT", name: c.name }))].filter((x) => p.hiddenTokens.includes(x.id));
+  return { tokens: tokens.filter((t) => !p.hiddenTokens.includes(t.symbol)), predictions, perps, perpsUsd, collectibles: collectibles.filter((c) => !p.hiddenTokens.includes(c.id)), hidden };
 }
 
 export function moneyBalance(state: UserState, p: Persona, extra: { effects: Effect[] }[] = []) {
@@ -104,7 +107,7 @@ export function derivePortfolio(state: UserState, p: Persona, loadedAt = 0, inFl
     };
   });
 
-  let tokens = items.tokens.filter((t) => !p.hiddenTokens.includes(t.symbol));
+  let tokens = items.tokens;
   // With one account, Home is everything this person has, so Money shows there as a row.
   if (seeds.length === 1 && moneyUsd > 0)
     tokens = [...tokens, { symbol: "musd", ticker: "mUSD", name: "Digital dollar", valueUsd: moneyUsd, note: `Earning about ${MUSD_BASE_APY.toFixed(1)}% in Money`, inMoney: true }];
@@ -130,12 +133,13 @@ export function derivePortfolio(state: UserState, p: Persona, loadedAt = 0, inFl
     predictions: items.predictions,
     perps: items.perps && { ...items.perps, equityUsd: items.perpsUsd },
     collectibles: items.collectibles,
+    hidden: items.hidden,
     transactions: [
       ...mineDone.map((e) => ({ ...entryToTx(e), at: e.at })),
       ...p.ledger.flatMap((e) => arrivedFromOwn(e, acct.id, seeds.find((a) => a.id === e.accountId), p)),
       ...base.transactions.map((t) => ({ ...t, at: loadedAt - t.minsAgo * 60_000 })),
     ].sort((x, y) => y.at - x.at),
-    fresh: state === "new" && !started && items.tokens.length + items.collectibles.length === 0,
+    fresh: state === "new" && !started && items.tokens.length + items.collectibles.length + items.hidden.length === 0,
     firstSession: state === "new",
     stated: {
       ...base.stated,
@@ -152,6 +156,7 @@ export function derivePortfolio(state: UserState, p: Persona, loadedAt = 0, inFl
       ...signals,
       recoveryPhraseBackedUp: true,
       riskyApprovals: p.sites.filter((x) => x.risky).map((x) => ({ spender: x.spender ?? "A site", token: x.token ?? "tokens" })),
+      claimable: p.ledger.flatMap((e) => (e.accountId === acct.id && e.tx.kind === "payout" && e.tx.got?.usd ? [{ market: e.tx.title.replace("Won: ", ""), payoutUsd: e.tx.got.usd }] : [])),
       txCount: signals.txCount + mineDone.length,
       hasCard: !!p.card,
       postsTrades: !!p.sharing,

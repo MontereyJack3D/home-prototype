@@ -9,12 +9,15 @@ import { buildContext, evaluateAll, pickSlots } from "@/lib/suggestions";
 export function useSuggestions(p: Portfolio | null) {
   const dismissed = useAppStore((s) => s.dismissedSuggestions);
   const isMuted = useAppStore((s) => s.isSuggestionMuted);
+  const personalize = useAppStore((s) => s.settings.personalize);
   const forced = useAppStore((s) => s.forcedSuggestion);
   return useMemo(() => {
     if (!p) return { results: [], safety: [], growth: null };
     const results = evaluateAll(buildContext(p), isMuted);
-    return { results, ...pickSlots(results, forced) };
+    const slots = pickSlots(results, forced);
+    // Personalization off means no tips. Safety alerts always show, and so does one forced from Demo controls.
+    return { results, ...slots, growth: personalize || slots.growth?.id === forced ? slots.growth : null };
     // `dismissed` is read through isMuted; listed so a mute re-ranks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p, dismissed, isMuted, forced]);
+  }, [p, dismissed, isMuted, forced, personalize]);
 }

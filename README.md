@@ -75,6 +75,10 @@ npm run lint
 | `/share` | Share your trades: exactly what is public |
 | `/site?id=` | The in-app browser on a sample site. `?url=` opens any typed address |
 | `/lend?token=`, `/stake`, `/vote?token=op` | Put a token to work or vote with it. `&out=1` takes it back |
+| `/security` | App lock, recovery phrase check (fake words only), approvals, tokens to review, what leaves the device. `?see=phrase`, `approvals`, `tokens` or `data` |
+| `/settings` | `?see=home` (shortcuts and personalization), `currency`, `networks`, `contacts` or `notifications` |
+| `/help` | Short lessons and support. `?see=fees`, `networks`, `approvals`, `perps`, `predictions` or `support` |
+| `/social` | The Follow room as a tab, for the current bar |
 | `/receipt?id=` | One transaction. While it is in flight: speed up or cancel. Once done: the receipt |
 | `/history` | Activity: pending first, then every transaction by day, with filters and search. Each row opens its receipt. `?view=sites` opens Sites, `?q=eth` fills in the search |
 | `/components` | Review page: every component in every state (full width, no phone frame) |
@@ -106,6 +110,7 @@ npm run lint
 - `src/components/extension/`: the sample site behind the wallet, the connected-site bar and its checkout. `src/components/shell/PhoneFrame.tsx` picks phone, panel or full screen.
 - `src/lib/perps.ts`, `src/components/perps/`: perp math, the ticket, the first-time check and the position page. `src/lib/resolve.ts` settles a prediction from Demo controls.
 - `src/components/follow/`, `src/components/earn/`, `src/components/sites/SiteScreen.tsx`: traders and copying, lend, stake and vote, and the in-app browser.
+- `src/components/settings/`: Security, Settings and Help. `src/components/shell/LockScreen.tsx`: the lock, and locking when the person comes back.
 - `src/lib/sendRoute.ts`: mock send routing (use what is on the destination network first, move the rest) and its fee. `src/lib/swapRoute.ts` does the same for swaps, with price impact.
 - `src/lib/recipients.ts`: checks who a send is going to, including look-alike addresses.
 - `src/data/accounts.ts`: accounts, contacts and the Money account for each user.

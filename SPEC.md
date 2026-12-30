@@ -111,7 +111,16 @@ Demo controls > When things go wrong. Never show $0 for "we don't know". Say the
 - Mobile keeps its labeled browser, Scan QR and face unlock. Extension hides them.
 - A site only asks. Connect opens the permission sheet, and Buy opens a review in the panel.
 
+## Security, Settings and Help
+- All three open from the menu. Security leads with what can go wrong: lock, recovery phrase, approvals, unverified tokens, then what leaves the device.
+- The recovery phrase check only ever shows made-up words, and says so. The app never asks anyone to type a phrase.
+- Removing an approval is one tap. Hidden tokens leave Home and every total, and can be brought back.
+- Personalize shows why each Home shortcut was picked, lets the person replace any of them, and can be turned off. Off means the same shortcuts for everyone, no Explore picks and no tips. Safety alerts stay.
+- Notifications turn off by type. Each one opens the thing it is about.
+- Lessons take under a minute: the point first, then one link to try it.
+
 ## Suggestion slots
+- Every card opens the screen that does what it says, with the details filled in. None opens the action menu.
 - Safety: right under the balance, above the fold. The top safety alert shows; any others are behind "N more safety alerts". Safety alerts cannot be muted.
 - Growth: one card after the token list, never above holdings. "Not now" mutes that type for 14 days.
 The card says plainly if the action is a swap, bridge or leverage.
