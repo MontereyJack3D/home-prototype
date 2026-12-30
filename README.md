@@ -23,7 +23,7 @@ With more time:
 - **Device > Extension** shows the same wallet as a browser panel over a sample shop. Connect, then buy a print.
 - **Settings > Personalize Home** (from the menu) says why each shortcut was picked, and turns it off.
 - **Show before / after** flips to the current-style Home with numbered problems.
-- **Navigation bar** compares the current bar (Social and a floating +) with the proposed one (Activity, with actions in search).
+- **Navigation bar** compares the current bar (Social and a floating +) with the proposed one (Activity, with the same search on every tab).
 
 ## Link options
 
@@ -65,6 +65,7 @@ npm run lint
 | `/home` | The redesigned Home. Layout changes with the user state (New, Holder, Trader). Pull down to refresh, tap the balance to hide amounts |
 | `/explore` | Things you could own or use. Rooms: `?room=trade`, `predict`, `follow` or `visit`. `?with=op` starts from a token you hold |
 | `/actions` | Full action menu. Opens as a bottom sheet from the + button; a direct load shows it as a page |
+| `/search` | Search for actions, what you own, places, accounts and the market. Opens as a sheet from the search icon on Home, Money and Activity with the proposed bar; a direct load shows it as a page |
 | `/token/[symbol]` | Token page: chart, context-sensitive actions, balance by network, activity, market facts, Buy in a sticky footer. Every tile opens its flow with the token filled in |
 | `/buy` | Buy: pick a token, then amount and payment method. `/buy?token=eth` skips the picker |
 | `/swap` | Swap, including between networks. `?from=op&to=eth` fills it in, `?mode=bridge` moves one token to another network |
@@ -112,7 +113,7 @@ npm run lint
 - `src/lib/actions.ts`: the single action list used by both the + menu and the shortcut row, with per-state default shortcuts.
 - `src/data/mock.ts`: typed mock data for New, Holder and Trader.
 - `src/lib/balanceService.ts`: fake balance service. Applies the ledger on top of the sample data. Every screen reads balances from `usePortfolio()`; spending flows read `useSpendable()`, which also takes off what is in flight. It simulates a 600ms load (skeletons show meanwhile, never $0).
-- `src/components/explore/`: one file per Explore room, plus search. `src/data/explore.ts` holds its sample traders, sites and markets, all made up.
+- `src/components/explore/`: one file per Explore room. `src/components/search/`: the one search, and `src/lib/places.ts`: the screens it can open. `src/data/explore.ts` holds its sample traders, sites and markets, all made up.
 - `src/lib/condition.ts`, `src/components/ConditionNotice.tsx`: failure states and their wording, shared by Home and Explore.
 - `src/lib/format.ts`: number formatting.
 - `src/components/home/BeforeHome.tsx` and `src/lib/beforeProblems.ts`: the annotated Before view shown when Demo controls is set to Before.
@@ -129,4 +130,5 @@ npm run lint
 - `src/lib/recipients.ts`: checks who a send is going to, including look-alike addresses.
 - `src/data/accounts.ts`: accounts, contacts and the Money account for each user.
 - `src/components/home/AccountSheet.tsx`, `src/lib/accountNames.ts`: the account hub: totals, switching, create, import and rename.
-- `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone.
+- `src/app/(phone)/@sheet/(.)actions`: intercepting route that shows `/actions` as a sheet inside the phone. `(.)search` does the same for `/search`.
+- `src/components/ui/ByNav.tsx`, `src/components/shell/NavScript.tsx`: show the right bar from the first frame, before saved state loads.

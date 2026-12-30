@@ -59,7 +59,6 @@ const BeforeNav = dynamic(() => import("@/components/home/BeforeHome").then((m) 
 export function HomeScreen() {
   const userState = useAppStore((s) => s.userState);
   const showBefore = useAppStore((s) => s.showBefore);
-  const navVersion = useAppStore((s) => s.navVersion);
   const privacy = useAppStore((s) => s.privacyMode);
   const togglePrivacy = useAppStore((s) => s.togglePrivacy);
   const condition = useAppStore((s) => s.condition);
@@ -123,7 +122,7 @@ export function HomeScreen() {
     <div className="flex min-h-full flex-col">
       <Header
         accountName={data?.accountName ?? null}
-        searchHref={navVersion === "proposed" && !showBefore ? "/actions" : undefined}
+        searchHref={showBefore ? undefined : "/search"}
         unreadNotifications={unread}
         onNotificationsClick={notices.openSheet}
         onAccountClick={() => setSheet("account")}

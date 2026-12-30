@@ -11,10 +11,11 @@ import { Skeleton, SkeletonRow } from "@/components/ui/Skeleton";
 import { isRoom, JOBS, ROOMS, TRADE_KINDS, type RoomId } from "@/data/explore";
 import { usePortfolio, type Portfolio } from "@/lib/balanceService";
 import { useAppStore } from "@/lib/store";
+import { openTopResult, SearchResults } from "@/components/search/SearchResults";
+import { ByNav } from "@/components/ui/ByNav";
 import { ForYou } from "./ForYou";
 import { FollowRoom } from "./FollowRoom";
 import { PredictRoom } from "./PredictRoom";
-import { SearchResults } from "./SearchResults";
 import { TradeRoom } from "./TradeRoom";
 import { VisitRoom } from "./VisitRoom";
 
@@ -31,6 +32,7 @@ export type Done = (msg: string, link?: DoneLink) => void;
 export function ExploreScreen() {
   const router = useRouter();
   const params = useSearchParams();
+  const hydrated = useAppStore((s) => s.hydrated);
   const proposed = useAppStore((s) => s.navVersion === "proposed");
   const condition = useAppStore((s) => s.condition);
   const { data } = usePortfolio();
@@ -43,7 +45,7 @@ export function ExploreScreen() {
 
   const asked = params.get("room");
   const room: RoomId = isRoom(asked) ? asked : "foryou";
-  const rooms = ROOMS.filter((r) => proposed || r.id !== "follow" || room === "follow");
+  const rooms = ROOMS.filter((r) => !hydrated || proposed || r.id !== "follow" || room === "follow");
   const searching = query !== null;
 
   const go = (id: RoomId) => {
@@ -53,14 +55,15 @@ export function ExploreScreen() {
   const say = (msg: string, link?: DoneLink) => setShown({ msg, at, link });
 
   return (
-    <div className="flex min-h-full flex-col">
-      {proposed ? (
+    <div data-search className="flex min-h-full flex-col">
+      <ByNav
+        current={<ScreenHeader title="Explore" />}
+        proposed={
         <header className="flex min-h-[60px] items-center bg-bg px-4 pt-[max(env(safe-area-inset-top),12px)] pb-1 sm:pt-4">
           <h1 className="font-display text-2xl font-semibold">Explore</h1>
         </header>
-      ) : (
-        <ScreenHeader title="Explore" />
-      )}
+        }
+      />
 
       <div className={`sticky z-10 bg-bg px-4 pb-2 pt-1 ${proposed ? "top-0" : "top-[60px]"}`}>
         <div className="flex items-center gap-2">
@@ -71,6 +74,9 @@ export function ExploreScreen() {
               value={query ?? ""}
               onFocus={() => setQuery((q) => q ?? "")}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && query?.trim()) openTopResult(e.currentTarget, query);
+              }}
               aria-label="Search or do anything"
               placeholder="Search or do anything"
               autoComplete="off"
@@ -94,8 +100,9 @@ export function ExploreScreen() {
             {rooms.map((r) => {
               const on = r.id === room;
               return (
+                // Follow is only a room with the proposed bar.
+                <div key={r.id} className={!hydrated && r.id === "follow" && !on ? "only-proposed" : "contents"}>
                 <button
-                  key={r.id}
                   type="button"
                   aria-current={on ? "page" : undefined}
                   onClick={() => go(r.id)}
@@ -105,6 +112,7 @@ export function ExploreScreen() {
                 >
                   {r.label}
                 </button>
+                </div>
               );
             })}
           </nav>
@@ -112,18 +120,16 @@ export function ExploreScreen() {
       </div>
 
       <main className="flex flex-1 flex-col gap-4 px-4 pb-6 pt-3">
-        {condition === "error" ? (
+        {searching ? (
+          <SearchResults query={query} onTry={proposed ? undefined : setQuery} onLeave={() => setQuery(null)} />
+        ) : condition === "error" ? (
           <LoadError what="Explore" />
         ) : !data || condition === "loading" ? (
           <LoadingExplore />
         ) : (
           <>
             <ConditionBanner />
-            {searching ? (
-              <SearchResults query={query} data={data} onTry={setQuery} />
-            ) : (
-              <Room key={`${room}-${params.toString()}-${data.userState}`} room={room} data={data} onDone={say} />
-            )}
+            <Room key={`${room}-${params.toString()}-${data.userState}`} room={room} data={data} onDone={say} />
           </>
         )}
       </main>
@@ -149,7 +155,7 @@ export function ExploreScreen() {
             </div>
           )}
         </div>
-        {proposed && <BottomNav sticky={false} active="explore" />}
+        <ByNav proposed={<BottomNav sticky={false} active="explore" version="proposed" />} />
       </div>
     </div>
   );

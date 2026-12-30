@@ -46,7 +46,7 @@ const MUTE_MS = 14 * 24 * 60 * 60 * 1000; // "Not now" mutes a suggestion type f
 /**
  * Which bottom bar the prototype shows.
  * current: Home, Explore, Money, Social and a floating +.
- * proposed: Home, Explore, Money, Activity. The + goes away; its actions open from search in the header.
+ * proposed: Home, Explore, Money, Activity. The + goes away; its actions open from search, at the top of every tab.
  */
 export type NavVersion = "current" | "proposed";
 

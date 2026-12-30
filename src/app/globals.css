@@ -66,3 +66,13 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Which bottom bar to show before saved state has loaded. See ByNav and NavScript. */
+.only-current,
+html[data-nav="proposed"] .only-proposed {
+  display: contents;
+}
+.only-proposed,
+html[data-nav="proposed"] .only-current {
+  display: none;
+}

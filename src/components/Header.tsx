@@ -1,6 +1,7 @@
 "use client";
 
 import { BellIcon, ChevronDownIcon, ClockIcon, MenuIcon, SearchIcon } from "@/components/icons";
+import { ByNav } from "@/components/ui/ByNav";
 import { IconButton } from "@/components/ui/IconButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -10,7 +11,7 @@ export type HeaderProps = {
   unreadNotifications?: number;
   onAccountClick?: () => void;
   historyHref?: string;
-  /** When set, search takes the place of History. Used when Activity is a tab. */
+  /** When set, search takes the place of History with the proposed bar, where Activity is a tab. */
   searchHref?: string;
   onNotificationsClick?: () => void;
   onMenuClick?: () => void;
@@ -29,6 +30,11 @@ export function Header({
   onMenuClick,
   sticky = true,
 }: HeaderProps) {
+  const history = (
+    <IconButton label="History" href={historyHref}>
+      <ClockIcon />
+    </IconButton>
+  );
   const count = unreadNotifications > 99 ? "99+" : String(unreadNotifications);
 
   return (
@@ -52,13 +58,16 @@ export function Header({
 
       <div className="flex items-center">
         {searchHref ? (
-          <IconButton label="Search or do anything" href={searchHref}>
-            <SearchIcon />
-          </IconButton>
+          <ByNav
+            current={history}
+            proposed={
+              <IconButton label="Search or do anything" href={searchHref}>
+                <SearchIcon />
+              </IconButton>
+            }
+          />
         ) : (
-          <IconButton label="History" href={historyHref}>
-            <ClockIcon />
-          </IconButton>
+          history
         )}
         <IconButton
           label={

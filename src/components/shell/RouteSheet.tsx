@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { BottomSheet } from "@/components/BottomSheet";
 
 /** A BottomSheet opened by an intercepted route. Closing goes back in history. */
-export function RouteSheet({ title, children }: { title: string; children: ReactNode }) {
+export function RouteSheet({ title, tall, children }: { title: string; tall?: boolean; children: ReactNode }) {
   const router = useRouter();
   return (
-    <BottomSheet open title={title} onClose={() => router.back()}>
+    <BottomSheet open title={title} tall={tall} onClose={() => router.back()}>
       {children}
     </BottomSheet>
   );

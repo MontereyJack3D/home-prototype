@@ -9,6 +9,8 @@ export type BottomSheetProps = {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Always full height, so it does not jump as its contents change. */
+  tall?: boolean;
   /** Max height as a share of the container. */
   maxHeight?: string;
   /**
@@ -27,13 +29,14 @@ const FOCUSABLE =
 /**
  * Bottom sheet with a drag handle, swipe down to close, Escape to close and a focus trap.
  * Positions against its nearest positioned ancestor (the phone frame), not the window.
- * Focus moves into the sheet on open and returns to the opener on close.
+ * Focus moves into the sheet on open (to [data-sheet-focus] if there is one) and returns to the opener on close.
  */
 export function BottomSheet({
   open,
   onClose,
   title,
   children,
+  tall = false,
   maxHeight = "88%",
   inPhoneFrame = false,
 }: BottomSheetProps) {
@@ -73,7 +76,7 @@ export function BottomSheet({
     if (!open) return;
     closing.current = false;
     const opener = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus({ preventScroll: true });
+    (panelRef.current?.querySelector<HTMLElement>("[data-sheet-focus]") ?? panelRef.current)?.focus({ preventScroll: true });
     return () => opener?.focus?.({ preventScroll: true });
   }, [open]);
 
@@ -146,7 +149,7 @@ export function BottomSheet({
         className={`relative flex flex-col rounded-t-[28px] border-t border-border bg-surface shadow-[0_-12px_40px_rgba(0,0,0,0.5)] outline-none animate-sheet-in motion-reduce:animate-none ${
           dragging ? "" : "transition-transform duration-200 ease-out"
         }`}
-        style={{ maxHeight, transform: dragY ? `translateY(${dragY}px)` : undefined }}
+        style={{ maxHeight, height: tall ? maxHeight : undefined, transform: dragY ? `translateY(${dragY}px)` : undefined }}
       >
         {/* Drag zone: handle and title row. touch-action none so the page does not scroll. */}
         <div

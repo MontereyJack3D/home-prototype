@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, CloseIcon, SearchIcon } from "@/components/icons";
-import { ACTIONS, ACTION_GROUPS, actionById, MOBILE_ONLY, type Action, type ActionId } from "@/lib/actions";
+import { ActionList } from "@/components/actions/ActionList";
+import { CloseIcon, SearchIcon } from "@/components/icons";
+import { ACTIONS, actionById, MOBILE_ONLY, type Action, type ActionId } from "@/lib/actions";
 import { useAppStore } from "@/lib/store";
 
 export type ActionMenuProps = {
@@ -25,24 +26,11 @@ function matches(a: Action, q: string) {
 export function ActionMenu({ inSheet = false }: ActionMenuProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
-  const shortcuts = useAppStore((s) => s.pinnedShortcuts[s.userState]);
-  const pinShortcut = useAppStore((s) => s.pinShortcut);
   const recordUse = useAppStore((s) => s.recordUse);
 
   const q = query.trim().toLowerCase();
   const extension = useAppStore((s) => s.device === "extension");
   const results = ACTIONS.filter((a) => matches(a, q) && !(extension && MOBILE_ONLY.includes(a.id)));
-
-  const pin = (id: ActionId) => {
-    const r = pinShortcut(id);
-    // The Pin button turns into a "Shortcut" label; keep focus on that row instead of losing it.
-    requestAnimationFrame(() => document.getElementById(`action-${id}`)?.focus());
-    const label = actionById(id).label;
-    if (r.status === "added") setNotice(`${label} added to your shortcuts.`);
-    if (r.status === "replaced")
-      setNotice(`${label} is now a shortcut. It replaced ${actionById(r.replaced).label}, the one you use least.`);
-  };
 
   const run = (id: ActionId) => {
     recordUse(id);
@@ -80,71 +68,8 @@ export function ActionMenu({ inSheet = false }: ActionMenuProps) {
         </label>
       </div>
 
-      <p
-        aria-live="polite"
-        className={
-          notice
-            ? "flex items-start gap-2 rounded-card border border-gain/30 bg-gain/10 px-3 py-2 text-sm text-fg"
-            : "sr-only"
-        }
-      >
-        {notice && <CheckIcon size={16} strokeWidth={2.25} className="mt-1 shrink-0 text-gain" />}
-        {notice}
-      </p>
-
       <div id="action-results" className="flex flex-col gap-4">
-        {ACTION_GROUPS.map((group) => {
-          const items = results.filter((a) => a.group === group);
-          if (items.length === 0) return null;
-          return (
-            <section key={group} aria-labelledby={`grp-${group}`}>
-              <h3
-                id={`grp-${group}`}
-                className="mb-1 px-1 text-xs font-medium uppercase tracking-wider text-muted"
-              >
-                {group}
-              </h3>
-              <ul>
-                {items.map((a) => {
-                  const Icon = a.icon;
-                  const inRow = shortcuts.includes(a.id);
-                  return (
-                    <li key={a.id} className="flex min-h-[56px] items-center gap-1">
-                      <button
-                        id={`action-${a.id}`}
-                        type="button"
-                        onClick={() => run(a.id)}
-                        className="flex min-h-[56px] flex-1 items-center gap-3 rounded-card px-1 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
-                      >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised">
-                          <Icon size={18} />
-                        </span>
-                        <span className="flex-1">
-                          <span className="block font-medium">{a.label}</span>
-                          <span className="block text-sm text-muted">{a.description}</span>
-                        </span>
-                      </button>
-                      {inRow ? (
-                        <span className="flex min-h-[44px] w-14 shrink-0 items-center justify-center text-xs text-muted">
-                          Shortcut
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => pin(a.id)}
-                          aria-label={`Pin ${a.label} to shortcuts`}
-                          className="min-h-[44px] w-14 shrink-0 rounded-pill text-xs font-semibold text-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-accent"
-                        >
-                          Pin
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          );
-        })}
+        <ActionList actions={results} onRun={run} />
         {results.length === 0 && (
           <p className="py-8 text-center text-sm text-muted">
             No actions match &ldquo;{query.trim()}&rdquo;. Try &ldquo;send&rdquo;, &ldquo;cash

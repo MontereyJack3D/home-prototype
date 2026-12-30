@@ -22,7 +22,7 @@ A clickable mobile prototype for a Staff PM interview. It shows a redesigned cry
 - Shortcut row: 4 buttons, picked from the + menu. Defaults: New and Holder = Buy, Swap, Send, Receive. Trader = Perps, Predict, Swap, Send. Users can pin their own.
 - Sections, in order: positions (predictions and perps with P&L), tokens (one row per asset, grouped across networks with an all-networks badge and "All networks · N"; a chevron on grouped rows shows or hides the by-network split in place, and tapping the row opens the token page; tokens under $1 and unverified tokens fold into a "Small balances" row with their count and total and a Show / Hide toggle, hidden by default), one growth suggestion card, link to Explore. Safety alerts sit right under the balance instead (see Suggestion slots).
 - Bottom nav, current: Home, Explore, Money, Social, plus a floating + button that opens the full action menu.
-- Bottom nav, proposed (Demo controls > Navigation bar): Home, Explore, Money, Activity. No +. History leaves the header and becomes Activity, search takes its place and opens the action menu, and Social moves into Explore as Traders. Default stays current.
+- Bottom nav, proposed (Demo controls > Navigation bar): Home, Explore, Money, Activity. No +. History leaves the header and becomes Activity, search takes its place, and Social moves into Explore as Traders. Default stays current.
 - Not on Home: perps or prediction market cards, top traders, default watchlist, NFTs grid, promo banners, Earn pitches other than one suggestion.
 
 ## + menu (bottom sheet, searchable)
@@ -42,7 +42,8 @@ Things I could own or use. Things I already own stay on Home.
 - For you starts from the tokens this person holds: pick one, see up to three things to do with it, each with its catch. Then at most three picks, each with a reason about this person. No reason, no pick. Then "Look around", one row for each of the four rooms, and the page ends. It shows for everyone, including with picks off. No ads.
 - Everything ends in an action: buy, copy, connect. Explore is not a feed.
 - Perps open on the lowest leverage and say what drop would close the trade. Traders rank by steadiness, with the worst drop next to the return. Copying asks before every trade. Sites show what they can still do, with one tap to remove it.
-- Search covers everything, in this order: actions, what I own, then each room. Actions have a solid icon no token can have.
+- Search covers everything, in this order: actions, what I own, places (screens and my accounts), then the market. Actions have a solid icon no token can have. Enter opens an exact name, else the top result, and picking an account switches to it.
+- With the proposed bar, search is the same on every tab: an icon at the top of Home, Money and Activity, and the field on Explore. Before anything is typed it lists every action, each with Pin.
 - With the current bar, Follow is left out because Social is its own tab.
 
 ## When things go wrong

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ClockIcon, CompassIcon, HomeIcon, PlusIcon, UsersIcon, WalletIcon } from "@/components/icons";
-import { useAppStore, type NavVersion } from "@/lib/store";
+import { ByNav } from "@/components/ui/ByNav";
+import type { NavVersion } from "@/lib/store";
 
 export type NavTab = "home" | "explore" | "money" | "social" | "activity";
 
@@ -35,10 +36,13 @@ const TABS: Record<NavVersion, Tab[]> = {
  * Current: Home, Explore, Money, Social in a pill, plus a floating + that opens the full action menu.
  * Proposed: Home, Explore, Money, Activity and no +. The same bar would ship on mobile and extension.
  */
-export function BottomNav({ active, plusHref = "/actions", onPlus, sticky = true, version }: BottomNavProps) {
+export function BottomNav({ version, ...props }: BottomNavProps) {
+  if (version) return <Bar {...props} nav={version} />;
+  return <ByNav current={<Bar {...props} nav="current" />} proposed={<Bar {...props} nav="proposed" />} />;
+}
+
+function Bar({ active, plusHref = "/actions", onPlus, sticky = true, nav }: Omit<BottomNavProps, "version"> & { nav: NavVersion }) {
   const pathname = usePathname();
-  const picked = useAppStore((s) => s.navVersion);
-  const nav = version ?? picked;
   const tabs = TABS[nav];
   const current = active ?? tabs.find((t) => pathname?.startsWith(t.href))?.id;
 

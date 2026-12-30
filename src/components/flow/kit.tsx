@@ -304,7 +304,7 @@ export function TokenChooser({ owned, others = [], onPick, note }: { owned: Pick
   );
 }
 
-export function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) {
+export function SearchField({ value, onChange, label, placeholder, autoFocusInSheet }: { value: string; onChange: (v: string) => void; label: string; placeholder: string; autoFocusInSheet?: boolean }) {
   return (
     <label className="flex min-h-[48px] items-center gap-2 rounded-pill border border-border bg-raised px-4 focus-within:border-accent">
       <SearchIcon size={18} className="shrink-0 text-muted" />
@@ -315,6 +315,8 @@ export function SearchField({ value, onChange, label, placeholder }: { value: st
         aria-label={label}
         placeholder={placeholder}
         autoComplete="off"
+        enterKeyHint="search"
+        data-sheet-focus={autoFocusInSheet || undefined}
         className="w-full min-w-0 bg-transparent text-fg placeholder:text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
